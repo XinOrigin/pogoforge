@@ -14,10 +14,18 @@ if [[ "${1:-}" == "--skip-build" ]]; then
 fi
 
 LCEDA_VER="${LCEDA_VER:-4.1.126}"
-LCEDA_URL="https://image.lceda.cn/files/lceda-pro-linux-x64-${LCEDA_VER}.zip"
+# Default to official EasyEDA Pro Amazon S3 CDN (fast on GitHub Actions US runners);
+# set LCEDA_MIRROR=cn to use official China CDN (`image.lceda.cn/files/lceda-pro-linux-x64-*.zip`).
+if [[ "${LCEDA_MIRROR:-global}" == "cn" ]]; then
+  LCEDA_URL="https://image.lceda.cn/files/lceda-pro-linux-x64-${LCEDA_VER}.zip"
+  ZIP_NAME="lceda-pro-linux-x64-${LCEDA_VER}.zip"
+else
+  LCEDA_URL="https://image.easyeda.com/files/easyeda-pro-linux-x64-${LCEDA_VER}.zip"
+  ZIP_NAME="easyeda-pro-linux-x64-${LCEDA_VER}.zip"
+fi
 WORK_DIR="${WORK_DIR:-/tmp/lceda-cloud-verify}"
 CACHE_DIR="${LCEDA_CACHE_DIR:-${WORK_DIR}}"
-ZIP_PATH="${CACHE_DIR}/lceda-pro-linux-x64-${LCEDA_VER}.zip"
+ZIP_PATH="${CACHE_DIR}/${ZIP_NAME}"
 LOG_DIR="${WORK_DIR}/logs"
 
 mkdir -p "${LOG_DIR}" "${CACHE_DIR}"
@@ -30,23 +38,18 @@ if [[ "${SKIP_BUILD}" -eq 0 ]]; then
 fi
 
 if [[ -s "${ZIP_PATH}" ]] && unzip -tqq "${ZIP_PATH}" >/dev/null 2>&1; then
-  echo "[Cloud Verify] Reusing cached official JLCEDA Pro Linux x64 v${LCEDA_VER} zip: ${ZIP_PATH}"
+  echo "[Cloud Verify] Reusing cached official package: ${ZIP_PATH}"
 else
-  echo "[Cloud Verify] Downloading official JLCEDA Pro Linux x64 v${LCEDA_VER}..."
-  rm -f "${ZIP_PATH}" "${ZIP_PATH}.aria2"
-  if command -v aria2c >/dev/null 2>&1; then
-    aria2c --allow-overwrite=true --continue=true --max-connection-per-server=16 --split=16 --min-split-size=4M \
-      --max-tries=5 --retry-wait=3 --summary-interval=0 --console-log-level=warn \
-      -d "${CACHE_DIR}" -o "$(basename "${ZIP_PATH}")" "${LCEDA_URL}"
-  else
-    curl -fsSL -C - --retry 3 --max-time 600 "${LCEDA_URL}" -o "${ZIP_PATH}"
-  fi
+  echo "[Cloud Verify] Downloading official JLCEDA/EasyEDA Pro Linux x64 v${LCEDA_VER} from ${LCEDA_URL}..."
+  rm -f "${ZIP_PATH}"
+  curl -fsSL --retry 3 --max-time 240 "${LCEDA_URL}" -o "${ZIP_PATH}"
 fi
+rm -rf "${WORK_DIR}/lceda-pro"
 unzip -q -o "${ZIP_PATH}" -d "${WORK_DIR}/lceda-pro"
 
-LCEDA_BIN="$(find "${WORK_DIR}/lceda-pro" -maxdepth 3 -type f -name 'lceda-pro' | head -n 1)"
+LCEDA_BIN="$(find "${WORK_DIR}/lceda-pro" -maxdepth 3 -type f \( -name 'lceda-pro' -o -name 'easyeda-pro' \) | head -n 1)"
 if [[ -z "${LCEDA_BIN}" ]]; then
-  echo "[Cloud Verify] ERROR: lceda-pro binary not found in zip" >&2
+  echo "[Cloud Verify] ERROR: lceda-pro / easyeda-pro binary not found in zip" >&2
   exit 1
 fi
 chmod +x "${LCEDA_BIN}"
@@ -59,9 +62,9 @@ echo "[Cloud Verify] Found binary: ${LCEDA_BIN}"
 
 run_lceda() {
   if command -v xvfb-run >/dev/null 2>&1; then
-    xvfb-run -a "${LCEDA_BIN}" "$@"
+    timeout 45s xvfb-run -a "${LCEDA_BIN}" "$@"
   else
-    "${LCEDA_BIN}" "$@"
+    timeout 45s "${LCEDA_BIN}" "$@"
   fi
 }
 

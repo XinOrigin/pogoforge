@@ -48,22 +48,20 @@ jobs:
         with:
           name: pogoforge-demo-artifacts
           path: out/demo/
-      - name: Cache Official JLCEDA Pro Linux x64 Package
+      - name: Cache Official JLCEDA / EasyEDA Pro Linux x64 Package
         uses: actions/cache@v4
         with:
           path: ~/.cache/lceda-pro
-          key: lceda-pro-linux-x64-4.1.126
-      - name: Install Linux Headless Electron Runtime Dependencies & aria2
+          key: easyeda-pro-linux-x64-4.1.126
+      - name: Install Linux Headless Electron Runtime Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            aria2 xvfb libgtk-3-0 libnss3 libgbm1 libdrm2 libatk-bridge2.0-0 \
+            xvfb libgtk-3-0 libnss3 libgbm1 libdrm2 libatk-bridge2.0-0 \
             libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libcups2 \
             || true
           sudo apt-get install -y --no-install-recommends libasound2t64 || sudo apt-get install -y --no-install-recommends libasound2 || true
-      - name: Run Official lceda-pro format validate
-        env:
-          LCEDA_CACHE_DIR: ${{ github.workspace }}/../.lceda-cache
+      - name: Run Official lceda-pro / easyeda-pro format validate
         run: |
           mkdir -p "$HOME/.cache/lceda-pro"
           LCEDA_CACHE_DIR="$HOME/.cache/lceda-pro" bash scripts/cloud-verify-lceda.sh --skip-build
