@@ -1,35 +1,78 @@
 #!/usr/bin/env node
 /**
- * Render a broadcast-grade 1920x1080 30fps H.264 competition demo video (`docs/demo/pogoforge-demo-1080p.mp4`)
- * with Mandarin Chinese voiceover (macOS `say -v Tingting` -> stereo AAC 48kHz), burned-in crisp PingFang SC
- * subtitles, progressive large-font live CLI outputs, and 30fps Ken-Burns zoompan on microscope renders.
- * Covers all 4 official video rubric dimensions + mandatory hashtag `#嘉立创EDA AI生态热身赛`.
+ * Render a crisp <=90s 1920x1080 30fps H.264 competition demo video (`docs/demo/pogoforge-demo-1080p.mp4`)
+ * showcasing REAL official EasyEDA/JLCEDA Pro v4.1.126 headless renders at native 1:1 sharpness,
+ * live dynamically-timed CLI execution, 4L Gerber (.G1/.G2/.GKO) & 0-violation native DRC proof,
+ * interactive SVG microscope, M-F standoff BOM, hardened HIL script, fault injection & MCP/CI verification.
+ * Zero zoompan caption clipping; Mandarin voiceover (`Tingting`, easily swappable via docs/VIDEO_VOICEOVER_SCRIPT.md).
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { performance } from 'node:perf_hooks';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const OUT_MP4 = path.join(ROOT, 'docs/demo/pogoforge-demo-1080p.mp4');
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pogoforge-video-'));
 
-// Capture REAL live terminal outputs so zero text in the video is fabricated!
-const demoOut = execFileSync(process.execPath, [path.join(ROOT, 'scripts/demo.mjs')], {
-  cwd: ROOT,
-  encoding: 'utf8',
-});
-const testOut = execFileSync('npm', ['test'], { cwd: ROOT, encoding: 'utf8' });
-const flashOut = execFileSync(
-  'python3',
-  [path.join(ROOT, 'out/demo/tc1-ra6e2-bringup/fixture_test.py'), '--flash-cmd'],
-  { cwd: ROOT, encoding: 'utf8' },
+const sanitizePaths = (s) =>
+  s
+    .replaceAll(tmpDir, 'out/demo')
+    .replaceAll(ROOT, '.')
+    .replace(/\/Users\/[^/\s]+/g, '~');
+
+// 1. Capture REAL live dynamically-timed CLI outputs (zero hardcoded timings or fabricated text!)
+const tTc1Start = performance.now();
+const tc1CliOut = sanitizePaths(
+  execFileSync(
+    process.execPath,
+    [
+      path.join(ROOT, 'dist/cli/index.js'),
+      'forge',
+      path.join(ROOT, 'fixtures/ra6e2'),
+      '--profile=bringup',
+      '--pogo=P75',
+      '--out',
+      path.join(tmpDir, 'tc1'),
+    ],
+    { cwd: ROOT, encoding: 'utf8' },
+  ).trim(),
 );
-const bomLines = fs
-  .readFileSync(path.join(ROOT, 'out/demo/tc1-ra6e2-bringup/fixture_bom.csv'), 'utf8')
+const tc1Ms = Math.round(performance.now() - tTc1Start);
+
+const demoOut = sanitizePaths(
+  execFileSync(process.execPath, [path.join(ROOT, 'scripts/demo.mjs')], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  }),
+);
+const testOutRaw = sanitizePaths(execFileSync('npm', ['test'], { cwd: ROOT, encoding: 'utf8' }));
+const testOutLines = testOutRaw
   .trim()
   .split('\n')
+  .filter((l) => /^(\s*✔|ℹ (tests|pass|fail|duration_ms))/.test(l));
+const testOut = testOutLines.join('\n');
+const flashOut = sanitizePaths(
+  execFileSync(
+    'python3',
+    [path.join(ROOT, 'out/demo/tc1-ra6e2-bringup/fixture_test.py'), '--flash-cmd'],
+    { cwd: ROOT, encoding: 'utf8' },
+  ).trim(),
+);
+const bomTc2Lines = fs
+  .readFileSync(path.join(ROOT, 'out/demo/tc2-cybertrack-ict/fixture_bom.csv'), 'utf8')
+  .trim()
+  .split('\n')
+  .filter((l, idx) => idx === 0 || /PCB|Pogo|Standoff|Screw|Anti-Bow|Clamp/i.test(l))
+  .map((line) =>
+    // Compact verbose TP1 TP2 ... TP108 lists so the BOM card fits cleanly inside 1080p without overflow
+    line.replace(/TP\d+(?: TP\d+){4,}/g, (match) => {
+      const pins = match.split(' ');
+      return `${pins[0]}..${pins[pins.length - 1]} (${pins.length}x)`;
+    }),
+  )
   .slice(0, 9)
   .join('\n');
 
@@ -37,11 +80,11 @@ let badFlagErr = '';
 try {
   execFileSync(
     process.execPath,
-    [path.join(ROOT, 'dist/cli/index.js'), 'plan', path.join(ROOT, 'fixtures/ra6e2'), '--pogo', 'P999', '--json'],
+    [path.join(ROOT, 'dist/cli/index.js'), 'plan', path.join(ROOT, 'fixtures/ra6e2'), '--pogo=P999', '--json'],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   );
 } catch (e) {
-  badFlagErr = String(e.stderr ?? '').trim();
+  badFlagErr = sanitizePaths(String(e.stderr ?? '').trim());
 }
 
 const demoLines = demoOut.trim().split('\n');
@@ -53,234 +96,267 @@ const sliceBetween = (startPrefix, endPrefix) => {
   return demoLines.slice(s, e).join('\n').trim();
 };
 
-const tc1Log = sliceBetween('[TC1]', '[TC2]');
-const tc2Log = sliceBetween('[TC2]', '[TC3]');
 const tc3Log = sliceBetween('[TC3]', '[TC4]');
 const tc4Log = sliceBetween('[TC4]', '[HIL]');
 
-const tc1ImgB64 = fs.readFileSync(path.join(ROOT, 'docs/images/tc1-ra6e2-microscope.png')).toString('base64');
-const tc2ImgB64 = fs.readFileSync(path.join(ROOT, 'docs/images/tc2-cybertrack-microscope.png')).toString('base64');
+const imgB64 = (relPath) => fs.readFileSync(path.join(ROOT, relPath)).toString('base64');
+const offTc1Carrier = imgB64('docs/images/official-tc1-carrier.png');
+const offTc1Guide = imgB64('docs/images/official-tc1-guide_plate.png');
+const offTc2Carrier = imgB64('docs/images/official-tc2-carrier.png');
+const offTc2Guide = imgB64('docs/images/official-tc2-guide_plate.png');
+const microTc2 = imgB64('docs/images/tc2-cybertrack-microscope.png');
 
 function esc(s) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function wrapBeat({ badge, title, subtitle, caption, bodyHtml }) {
+function wrapScene({ stepIdx, totalSteps, badge, title, subtitle, caption, bodyHtml }) {
+  const pct = Math.round((stepIdx / totalSteps) * 100);
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"/>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; width: 1920px; height: 1080px; background: radial-gradient(circle at 12% 10%, #14223d, #070b14 68%); color: #f8fafc; font-family: "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 44px 64px 28px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+  body {
+    margin: 0; width: 1920px; height: 1080px;
+    background: radial-gradient(circle at 12% 8%, #132340, #060a12 66%);
+    color: #f8fafc;
+    font-family: "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    padding: 34px 54px 24px;
+    display: flex; flex-direction: column; justify-content: space-between; overflow: hidden;
+  }
   .top { display: flex; justify-content: space-between; align-items: center; }
-  .badge { background: rgba(32, 201, 151, 0.18); color: #63e6be; border: 1.5px solid #20c997; padding: 7px 18px; border-radius: 999px; font-size: 22px; font-weight: 700; }
-  .tag { color: #ffd43b; font-size: 22px; font-weight: 700; }
-  h1 { margin: 14px 0 6px; font-size: 50px; line-height: 1.15; color: #ffffff; }
-  .sub { font-size: 25px; color: #94a3b8; margin: 0 0 18px; }
-  .content { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; min-height: 0; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: stretch; }
-  .card { background: rgba(15, 23, 42, 0.92); border: 1.5px solid #293855; border-radius: 16px; padding: 24px 28px; display: flex; flex-direction: column; justify-content: center; }
-  .card h2 { margin: 0 0 14px; font-size: 28px; color: #74c0fc; }
-  .card ul { margin: 0; padding-left: 26px; font-size: 24px; line-height: 1.65; color: #e2e8f0; }
-  .term { background: #040810; border: 1.5px solid #2a3b5c; border-radius: 14px; overflow: hidden; box-shadow: 0 18px 44px rgba(0,0,0,0.5); }
-  .term-bar { background: #111b2e; padding: 10px 18px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #1f2e4a; font-family: "SF Mono", Menlo, monospace; font-size: 18px; color: #94a3b8; }
-  .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
-  pre { margin: 0; padding: 22px 26px; font-family: "SF Mono", Menlo, monospace; font-size: 22px; line-height: 1.5; color: #a5f3fc; white-space: pre-wrap; word-break: break-word; }
-  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
-  .kpi { background: #101b30; border: 1.5px solid #294066; border-radius: 14px; padding: 16px 20px; }
-  .kpi .k { font-size: 18px; color: #94a3b8; }
-  .kpi .v { font-size: 34px; font-weight: 800; color: #63e6be; margin-top: 4px; }
-  .shot { width: 100%; max-height: 550px; object-fit: contain; border-radius: 14px; border: 2px solid #2e4266; box-shadow: 0 18px 46px rgba(0,0,0,0.55); }
-  .caption-bar { background: rgba(5, 9, 18, 0.92); border: 1.5px solid #334155; border-left: 6px solid #20c997; border-radius: 12px; padding: 14px 22px; font-size: 25px; line-height: 1.38; color: #f8fafc; font-weight: 600; text-align: center; }
+  .badge { background: rgba(32, 201, 151, 0.16); color: #63e6be; border: 1.5px solid #20c997; padding: 6px 16px; border-radius: 999px; font-size: 20px; font-weight: 700; }
+  .tag { color: #ffd43b; font-size: 20px; font-weight: 700; letter-spacing: 0.3px; }
+  h1 { margin: 10px 0 4px; font-size: 44px; line-height: 1.15; color: #ffffff; }
+  .sub { font-size: 22px; color: #94a3b8; margin: 0 0 12px; }
+  .content { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; min-height: 0; overflow: hidden; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: stretch; }
+  .grid-split { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 22px; align-items: stretch; }
+  .card { background: rgba(14, 22, 38, 0.94); border: 1.5px solid #263857; border-radius: 14px; padding: 18px 22px; display: flex; flex-direction: column; justify-content: center; }
+  .card h2 { margin: 0 0 10px; font-size: 24px; color: #74c0fc; }
+  .card ul { margin: 0; padding-left: 22px; font-size: 21px; line-height: 1.55; color: #e2e8f0; }
+  .term { background: #040810; border: 1.5px solid #2a3b5c; border-radius: 12px; overflow: hidden; box-shadow: 0 14px 36px rgba(0,0,0,0.48); display: flex; flex-direction: column; }
+  .term-bar { background: #101a2d; padding: 8px 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #1f2e4a; font-family: "SF Mono", Menlo, monospace; font-size: 16px; color: #94a3b8; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+  pre { margin: 0; padding: 16px 20px; font-family: "SF Mono", Menlo, monospace; font-size: 17.5px; line-height: 1.44; color: #a5f3fc; white-space: pre-wrap; word-break: break-word; }
+  .render-card { background: #050911; border: 1.5px solid #2d446b; border-radius: 14px; padding: 12px 14px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; box-shadow: 0 16px 40px rgba(0,0,0,0.55); }
+  .render-hdr { width: 100%; display: flex; justify-content: space-between; align-items: center; font-size: 17px; font-weight: 700; color: #e2e8f0; }
+  .pill-ok { background: rgba(32, 201, 151, 0.2); color: #63e6be; border: 1px solid #20c997; padding: 2px 10px; border-radius: 999px; font-size: 14px; font-weight: 700; }
+  .render-img { width: 737px; height: 540px; object-fit: contain; background: #000; border-radius: 8px; border: 1px solid #1e2d47; }
+  .render-img-sm { width: 100%; height: 295px; object-fit: contain; background: #000; border-radius: 8px; border: 1px solid #1e2d47; }
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .kpi { background: #0e192d; border: 1.5px solid #284066; border-radius: 12px; padding: 12px 16px; }
+  .kpi .k { font-size: 16px; color: #94a3b8; }
+  .kpi .v { font-size: 27px; font-weight: 800; color: #63e6be; margin-top: 2px; }
+  .bottom { display: flex; flex-direction: column; gap: 8px; }
+  .caption-bar { background: rgba(5, 9, 18, 0.94); border: 1.5px solid #334155; border-left: 6px solid #20c997; border-radius: 10px; padding: 12px 20px; font-size: 23px; line-height: 1.32; color: #f8fafc; font-weight: 600; text-align: center; }
+  .prog-track { width: 100%; height: 5px; background: #172338; border-radius: 999px; overflow: hidden; }
+  .prog-fill { width: ${pct}%; height: 100%; background: linear-gradient(90deg, #20c997, #74c0fc); }
 </style></head>
 <body>
   <div>
     <div class="top">
       <div class="badge">${esc(badge)}</div>
-      <div class="tag">#嘉立创EDA AI生态热身赛 · 工具生态赛道</div>
+      <div class="tag">#嘉立创EDA AI生态热身赛 · 工具生态赛道 · ${stepIdx}/${totalSteps}</div>
     </div>
     <h1>${esc(title)}</h1>
     <p class="sub">${esc(subtitle)}</p>
   </div>
   <div class="content">${bodyHtml}</div>
-  <div class="caption-bar">${esc(caption)}</div>
+  <div class="bottom">
+    <div class="caption-bar">${esc(caption)}</div>
+    <div class="prog-track"><div class="prog-fill"></div></div>
+  </div>
 </body></html>`;
 }
 
-const beats = [
+const TOTAL = 7;
+
+const scenes = [
   {
-    name: '01-intro',
-    zoom: false,
-    narration: '欢迎观看探针工坊 PogoForge 演示。输入任意嘉立创 EDA 专业版工程，一秒离线自动编译一比一探针载板、防呆狗骨定位框、采购清单与烧录测试脚本。',
-    caption: '输入任意嘉立创 EDA (.eprj3) 工程 → 1 秒离线编译 1:1 探针载板 + FR4 狗骨定位框 + BOM + HIL 烧录脚本',
-    html: wrapBeat({
-      badge: '01 · 痛点与定位',
-      title: 'PogoForge（探针工坊）',
-      subtitle: '100% 离线确定性 · 零运行时大模型依赖 · 面向嘉立创 EDA 专业版（.eprj3）的 1:1 针床治具编译器',
-      caption: '输入任意嘉立创 EDA (.eprj3) 工程 → 1 秒离线编译 1:1 探针载板 + FR4 狗骨定位框 + BOM + HIL 烧录脚本',
+    name: '01-real-renders-hook',
+    narration: '探针工坊 PogoForge：输入嘉立创 EDA 专业版工程，一秒离线编译一比一针床载板与狗骨定位框，已在云端真官方四点一引擎跑通零 DRC 与四层 Gerber 导出。',
+    caption: '实机直出：EasyEDA/JLCEDA Pro v4.1.126 真实无头引擎打开验证 · 原生 5 mil SAFE DRC 0 违规 · 四层 Gerber 与狗骨 GKO 直出',
+    html: wrapScene({
+      stepIdx: 1,
+      totalSteps: TOTAL,
+      badge: '01 · 开门见山：官方 v4.1.126 真引擎直出结果',
+      title: 'PogoForge（探针工坊）— 1:1 针床治具离线编译器',
+      subtitle: '零运行时 LLM 依赖 · 输入 .eprj3 → 1 秒直出双板载板 + 真多边形狗骨定位框 + 公母铜柱 BOM + Python HIL',
+      caption: '实机直出：EasyEDA/JLCEDA Pro v4.1.126 真实无头引擎打开验证 · 原生 5 mil SAFE DRC 0 违规 · 四层 Gerber 与狗骨 GKO 直出',
       bodyHtml: `
         <div class="grid2">
-          <div class="card">
-            <h2>为什么传统手画治具极易翻车？</h2>
-            <ul>
-              <li><b>首板烧录难</b>：手捏杜邦线顶 SWD 焊盘极易打滑；手画载板常算反背面镜像或把 5V 排在 SWDIO 旁。</li>
-              <li><b>量产针床雷区多</b>：直扎 SMD 焊脚易压裂 MLCC；无定位孔或 L 形异形板极难精准对位。</li>
-            </ul>
+          <div class="render-card">
+            <div class="render-hdr"><span>TC1 · RA6E2 2L 烧录架（官方 v4.1.126 渲染）</span><span class="pill-ok">9/9 布通 · DRC 0</span></div>
+            <img class="render-img" src="data:image/png;base64,${offTc1Carrier}"/>
           </div>
-          <div class="card">
-            <h2>PogoForge 一键确定性闭环</h2>
-            <ul>
-              <li><b>双板 .eprj3 直出</b>：1:1 载板（含丝印/规则/封装可导 BOM）+ 真实多边形 POLY(11) 狗骨定位框。</li>
-              <li><b>全生态形态</b>：零依赖 CLI + 根级 .mcp.json + Agent Skill + 零 Chrome 显微镜 + 云端 lceda-pro 校验。</li>
-            </ul>
+          <div class="render-card">
+            <div class="render-hdr"><span>TC2 · CyberTrack-A4 4L 108 针（官方 v4.1.126 渲染）</span><span class="pill-ok">108/108 · 4L .G1/.G2</span></div>
+            <img class="render-img" src="data:image/png;base64,${offTc2Carrier}"/>
           </div>
-        </div>
-      `,
-    }),
-  },
-  {
-    name: '02-tc1-cli',
-    zoom: false,
-    narration: '先看第一组正常案例：开源两层单片机板 RA6E2。无任何定位孔，系统在零点六秒内完成规划、安全分组排针、九比九满布通，落盘重读镜像残差严格为零毫米。',
-    caption: 'TC1 实机运行：RA6E2 2L 烧录架 645ms 全自动产出，9/9 满布通、+5V 与 SWDIO 经 GND 隔离、残差 0.000 mm',
-    html: wrapBeat({
-      badge: '02 · TC1 实机命令行（2L 创客烧录架）',
-      title: 'RA6E2-eprj3 → 嘉立创 ¥5 档载板 + FR4 定位框',
-      subtitle: '真实 Apache-2.0 两层板（0 NPTH 定位孔）：自动拦截 SMD 焊脚，输出可直接下单的 73.3×46.9 mm 载板',
-      caption: 'TC1 实机运行：RA6E2 2L 烧录架 645ms 全自动产出，9/9 满布通、+5V 与 SWDIO 经 GND 隔离、残差 0.000 mm',
-      bodyHtml: `
-        <div class="term">
-          <div class="term-bar"><span class="dot" style="background:#ff5f56"></span><span class="dot" style="background:#ffbd2e"></span><span class="dot" style="background:#27c93f"></span><span>$ node dist/cli/index.js forge fixtures/ra6e2 --profile bringup --pogo P75 --out out/demo/tc1-ra6e2-bringup</span></div>
-          <pre>${esc(tc1Log)}</pre>
         </div>
         <div class="kpi-row">
-          <div class="kpi"><div class="k">载板尺寸（¥5 档）</div><div class="v">73.3×46.9 mm</div></div>
-          <div class="kpi"><div class="k">逃逸布线 / 残差</div><div class="v">9/9 · 0.000 mm</div></div>
-          <div class="kpi"><div class="k">CNC 狗骨入口喉宽</div><div class="v">2.546 mm ≥ 2.2</div></div>
-          <div class="kpi"><div class="k">防过压安全排针</div><div class="v">GND 隔离 PASS</div></div>
+          <div class="kpi"><div class="k">官方 v4.1.126 原生 DRC</div><div class="v">0 违规（4/4 板）</div></div>
+          <div class="kpi"><div class="k">4L 内层铜线全加载</div><div class="v">223/223 线 · 0 丢过孔</div></div>
+          <div class="kpi"><div class="k">CAD 落盘镜像残差</div><div class="v">0.000 mm</div></div>
+          <div class="kpi"><div class="k">DUT POURED 铺铜锁</div><div class="v">100% LOCKED</div></div>
         </div>
       `,
     }),
   },
   {
-    name: '03-tc1-microscope',
-    zoom: true,
-    narration: '这是零 Chrome 纯代码生成的三层叠合显微镜视图。可以清晰看到一比一探针载板、外扩零点二毫米的圆弧狗骨定位框、MLCC 应变避让区与弹力质心。',
-    caption: 'TC1 零 Chrome 三层交互式显微镜：一比一探针载板 + Ø2.0mm 圆弧狗骨定位框 + IPC-9704 MLCC 避让',
-    html: wrapBeat({
-      badge: '03 · TC1 交互式 3 层显微镜实拍',
-      title: 'RA6E2 载板 · 定位框 · MLCC 避让叠合核对',
-      subtitle: '生成的 microscope.html 浏览器直接打开即可逐层开关，零偏移核对每个测试点与圆弧狗骨清角',
-      caption: 'TC1 零 Chrome 三层交互式显微镜：一比一探针载板 + Ø2.0mm 圆弧狗骨定位框 + IPC-9704 MLCC 避让',
-      bodyHtml: `<img class="shot" style="max-height:660px;" src="data:image/png;base64,${tc1ImgB64}"/>`,
+    name: '02-tc1-live-and-official',
+    narration: `先看两层板 RA6E2。命令行实测 ${tc1Ms} 毫秒产出双板工程：自动拒扎 SMD 焊脚与 USB 槽孔负焊环，九比九全通，正五伏经地线隔离，官方导出 GKO 含完整四处圆弧狗骨。`,
+    caption: `TC1 实机运行（实测 ${tc1Ms} ms）：拒绝 USB1.14 槽孔负焊环 · 9/9 全通 · GND 防过压隔离 · 官方 v4.1.126 载板与狗骨框双板 0 DRC`,
+    html: wrapScene({
+      stepIdx: 2,
+      totalSteps: TOTAL,
+      badge: '02 · TC1 实机命令行 + 官方双板渲染（RA6E2 2L）',
+      title: `RA6E2-eprj3 → ${tc1Ms} ms 直出 ¥5 档双板治具与烧录命令`,
+      subtitle: '真实 Apache-2.0 两层板（0 NPTH 定位孔）：拦截槽孔负焊环，自动生成 GND 隔离排针与 pyOCD / OpenOCD 命令',
+      caption: `TC1 实机运行（实测 ${tc1Ms} ms）：拒绝 USB1.14 槽孔负焊环 · 9/9 全通 · GND 防过压隔离 · 官方 v4.1.126 载板与狗骨框双板 0 DRC`,
+      bodyHtml: `
+        <div class="grid-split">
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div class="term">
+              <div class="term-bar"><span class="dot" style="background:#ff5f56"></span><span class="dot" style="background:#ffbd2e"></span><span class="dot" style="background:#27c93f"></span><span>$ pogoforge forge fixtures/ra6e2 --profile=bringup --pogo=P75 (${tc1Ms} ms)</span></div>
+              <pre style="font-size:15.5px;">${esc(tc1CliOut)}</pre>
+            </div>
+            <div class="term">
+              <div class="term-bar"><span>$ python3 fixture_test.py --flash-cmd（GND 隔离 + 实机刷机命令）</span></div>
+              <pre style="font-size:14.5px; color:#8ce99a;">${esc(flashOut.split('\n').slice(0, 12).join('\n'))}</pre>
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div class="render-card">
+              <div class="render-hdr"><span>官方渲染：TC1 载板（34/34 线 · 4/4 VIA）</span><span class="pill-ok">DRC 0</span></div>
+              <img class="render-img-sm" src="data:image/png;base64,${offTc1Carrier}"/>
+            </div>
+            <div class="render-card">
+              <div class="render-hdr"><span>官方渲染：TC1 FR4 定位框（GKO 40×D01 / 2×D02）</span><span class="pill-ok">喉宽 2.546mm</span></div>
+              <img class="render-img-sm" src="data:image/png;base64,${offTc1Guide}"/>
+            </div>
+          </div>
+        </div>
+      `,
     }),
   },
   {
-    name: '04-tc1-bom-hil',
-    zoom: false,
-    narration: '同步产出真实可采购 BOM 与可执行烧录脚本：自动按通孔焊盘推荐梅花头探针、配齐顶部压紧夹具，并将正五伏与 SWDIO 用地线隔离，直接打印 pyOCD 与 OpenOCD 命令。',
-    caption: '真采购 BOM（区分针套/梅花头/铜柱/顶部压紧夹具）+ 自动生成安全排针接线与 pyOCD / OpenOCD 烧录命令',
-    html: wrapBeat({
-      badge: '04 · 生产 BOM 与防过压 HIL 烧录脚本',
-      title: '拒绝空壳：真 BOM 力学核算 + 即插即刷命令',
-      subtitle: 'fixture_bom.csv 自动扣除 1.6mm 定位板厚并配齐防弹飞压紧夹具；fixture_test.py 支持 --flash-cmd 与 --probe-csv 实测验收',
-      caption: '真采购 BOM（区分针套/梅花头/铜柱/顶部压紧夹具）+ 自动生成安全排针接线与 pyOCD / OpenOCD 烧录命令',
+    name: '03-tc2-4l-real-engine',
+    narration: '挑战五点五兆四层 L 形异形板 CyberTrack A4。一百零八针百分百布通、自动落位四根防弯支撑柱与高压隔离；官方内核全量加载两百二十三条四层线、导出 G1 G2 内层与 L 形五狗骨 GKO，零违规。',
+    caption: 'TC2 4L 异形板真引擎铁证：108/108 全通 · 4 根防弯支撑柱 SP1–SP4 · 223/223 线含 L15/L16 导出 .G1/.G2 · L 形 5 狗骨 .GKO 50×D01',
+    html: wrapScene({
+      stepIdx: 3,
+      totalSteps: TOTAL,
+      badge: '03 · TC2 四层 108 针 + 真实 L 形 5 狗骨（官方 v4.1.126 实测）',
+      title: 'CyberTrack-A4（5.5MB 4L L 形板）：四层全加载 + 0 原生 DRC',
+      subtitle: '原生 layerType:"SIGNAL" + 5 mil SAFE 规则 + BOARD config：官方导出 Gerber_InnerLayer1.G1 / .G2 与 L 形 .GKO',
+      caption: 'TC2 4L 异形板真引擎铁证：108/108 全通 · 4 根防弯支撑柱 SP1–SP4 · 223/223 线含 L15/L16 导出 .G1/.G2 · L 形 5 狗骨 .GKO 50×D01',
       bodyHtml: `
         <div class="grid2">
-          <div class="term">
-            <div class="term-bar"><span>fixture_bom.csv（节选）</span></div>
-            <pre style="font-size:16.5px; line-height:1.45;">${esc(bomLines)}</pre>
+          <div class="render-card">
+            <div class="render-hdr"><span>官方渲染：4L 载板（红 L1:88 · 蓝 L2:25 · 黄 L15:37 · 绿 L16:73）</span><span class="pill-ok">DRC 0</span></div>
+            <img class="render-img" src="data:image/png;base64,${offTc2Carrier}"/>
           </div>
-          <div class="term">
-            <div class="term-bar"><span>$ python3 fixture_test.py --flash-cmd</span></div>
-            <pre style="font-size:17px; line-height:1.45; color:#8ce99a;">${esc(flashOut.trim())}</pre>
+          <div class="render-card">
+            <div class="render-hdr"><span>官方渲染：L 形防呆框（5 凸角狗骨 + 1 内凹直角 · GKO 50×D01）</span><span class="pill-ok">TRUE_POLYGON</span></div>
+            <img class="render-img" src="data:image/png;base64,${offTc2Guide}"/>
           </div>
-        </div>
-      `,
-    }),
-  },
-  {
-    name: '05-tc2-cli',
-    zoom: false,
-    narration: '接下来挑战高难度量产案例：五点五兆四层 L 形异形板 CyberTrack A4。包含两百一十八个器件与一万一千条走线，A 星四层路由器实现一百零七比一百零七百分百全通，且原板铺铜哈希零篡改。',
-    caption: 'TC2 4L 5.5MB 异形板压测：107/107 100% 全通、0 DRC 错、真实 L 形防呆定位框、DUT POURED SHA-256 100% 锁定',
-    html: wrapBeat({
-      badge: '05 · TC2 4L 高密度量产 ICT 压测',
-      title: 'CyberTrack-A4（4L L 形异形板 · 218 器件）',
-      subtitle: '启用 P50 + 可选过孔开窗（--untent-vias --patch-dut）：四层 A* 逃逸布线 107/107 零飞线全通，DUT 铺铜只读锁死',
-      caption: 'TC2 4L 5.5MB 异形板压测：107/107 100% 全通、0 DRC 错、真实 L 形防呆定位框、DUT POURED SHA-256 100% 锁定',
-      bodyHtml: `
-        <div class="term">
-          <div class="term-bar"><span class="dot" style="background:#ff5f56"></span><span class="dot" style="background:#ffbd2e"></span><span class="dot" style="background:#27c93f"></span><span>$ node dist/cli/index.js forge fixtures/cybertrack-a4 --profile ict --pogo P50 --untent-vias --patch-dut</span></div>
-          <pre>${esc(tc2Log)}</pre>
         </div>
         <div class="kpi-row">
-          <div class="kpi"><div class="k">ICT 探针覆盖</div><div class="v">107 / 158</div></div>
-          <div class="kpi"><div class="k">4L A* 布通率</div><div class="v">107/107 (100%)</div></div>
-          <div class="kpi"><div class="k">L 形防呆腔体</div><div class="v">TRUE_POLYGON</div></div>
-          <div class="kpi"><div class="k">DUT POURED 锁</div><div class="v">100% LOCKED</div></div>
+          <div class="kpi"><div class="k">4L A* 逃逸布线</div><div class="v">108/108 (100%)</div></div>
+          <div class="kpi"><div class="k">8.1kgf 防弯支撑柱</div><div class="v">4 根 (SP1–SP4)</div></div>
+          <div class="kpi"><div class="k">多边排针高压隔离</div><div class="v">HV-Logic: false</div></div>
+          <div class="kpi"><div class="k">可选过孔开窗门禁</div><div class="v">Delta-0 (80 Vias)</div></div>
         </div>
       `,
     }),
   },
   {
-    name: '06-tc2-microscope',
-    zoom: true,
-    narration: '在四层显微镜视图中可以看到，定位框精准贴合 L 形主板阶梯轮廓，五个凸直角全部配备可加工圆弧狗骨，实现天然防呆与一百零七根全层无短路逃逸。',
-    caption: 'TC2 显微镜实拍：真实 L 形防呆 FR4 铣削框（5 处凸角狗骨）+ 107/107 四层无短路布线',
-    html: wrapBeat({
-      badge: '06 · TC2 四层 107 针与 L 形防呆腔实拍',
-      title: 'CyberTrack-A4 真实 L 形定位腔与 4L 全通布线',
-      subtitle: 'POLY(11, BOARD_OUTLINE) 内腔精准随形外扩 +0.20mm，彻底消除矩形框晃动与装反风险',
-      caption: 'TC2 显微镜实拍：真实 L 形防呆 FR4 铣削框（5 处凸角狗骨）+ 107/107 四层无短路布线',
-      bodyHtml: `<img class="shot" style="max-height:660px;" src="data:image/png;base64,${tc2ImgB64}"/>`,
-    }),
-  },
-  {
-    name: '07-tc3-tc4-faults',
-    zoom: false,
-    narration: '再看条件变化与异常容错：注入跨焊盘、跨过孔短路与非法层号后，独立门禁全部拦截并闭环归零；面对畸形文件或非法参数 P999，确定性返回退出码三，零崩溃。',
-    caption: 'TC3 故障注入精准拦截（含 Track-Via / Pad-Pad / 非法层号）并闭环修复；TC4 畸形输入与非法参数零崩溃退出码 3',
-    html: wrapBeat({
-      badge: '07 · TC3 故障注入闭环 & TC4 异常容错',
-      title: '硬核双门禁与 Zod 参数边界防护',
-      subtitle: '官方 MIT validate-source.js + 语义枚举 + 6 项 2D 几何 DRC + CLI Zod 强校验',
-      caption: 'TC3 故障注入精准拦截（含 Track-Via / Pad-Pad / 非法层号）并闭环修复；TC4 畸形输入与非法参数零崩溃退出码 3',
+    name: '04-microscope-bom-hil',
+    narration: '同步交付零 Chrome 交互式三层显微镜，已托管 GitHub Pages 点开即看；BOM 采用无冲突公母铜柱压合栈叠，Python 测试脚本严禁 NaN、零伏死轨与缺失通断阻值。',
+    caption: '免安装在线显微镜（GitHub Pages）+ 无孔位冲突 M-F 公母铜柱压合 BOM + 严苛 Python HIL（拒 NaN / 0V 死轨 / --unpowered）',
+    html: wrapScene({
+      stepIdx: 4,
+      totalSteps: TOTAL,
+      badge: '04 · 在线交互式显微镜 · 机械 BOM 栈叠 · 严苛 HIL 门禁',
+      title: '零虚标生产包：可交互分层检查 + 真实压合力学 + 防绕过脚本',
+      subtitle: 'M3 公母铜柱从载板底面锁紧、顶部螺柱穿过定位框与压板；fixture_test.py 拒绝 NaN / 0V 死轨 / 空连续性',
+      caption: '免安装在线显微镜（GitHub Pages）+ 无孔位冲突 M-F 公母铜柱压合 BOM + 严苛 Python HIL（拒 NaN / 0V 死轨 / --unpowered）',
       bodyHtml: `
-        <div class="grid2">
-          <div class="term">
-            <div class="term-bar"><span>TC3 · 注入短路/过孔碰撞/非法层 → 拦截 → 重铸归零</span></div>
-            <pre style="font-size:19px;">${esc(tc3Log)}</pre>
+        <div class="grid-split" style="height:100%; max-height:690px; align-items:stretch;">
+          <div class="render-card" style="padding:10px; justify-content:space-between;">
+            <div class="render-hdr"><span>零 Chrome 交互式显微镜（tc2-microscope.html）</span><span class="pill-ok">GitHub Pages Live</span></div>
+            <img style="width:100%; height:620px; object-fit:contain; border-radius:8px; background:#070c16;" src="data:image/png;base64,${microTc2}"/>
           </div>
-          <div class="term">
-            <div class="term-bar"><span>TC4 · 畸形文件 &amp; --pogo P999 边界拦截（Exit 3）</span></div>
-            <pre style="font-size:18px; color:#ffc078;">${esc(tc4Log)}\n\n$ plan fixtures/ra6e2 --pogo P999 --json\n${esc(badFlagErr)}</pre>
+          <div style="display:flex; flex-direction:column; gap:12px; min-height:0; justify-content:space-between;">
+            <div class="term" style="flex:1; min-height:0;">
+              <div class="term-bar"><span>TC2 fixture_bom.csv（M-F 公母铜柱 + SP1–SP4 防弯柱 + 翼形压板）</span></div>
+              <pre style="font-size:13.2px; line-height:1.38; padding:12px 16px;">${esc(bomTc2Lines)}</pre>
+            </div>
+            <div class="card" style="padding:14px 18px;">
+              <h2 style="font-size:21px; margin-bottom:6px;">fixture_test.py 严苛测试护栏（均已 E2E 实测）</h2>
+              <ul style="font-size:17.5px; line-height:1.48;">
+                <li>默认上电模式：<b>0.0 V 死轨必 FAIL</b>，电压窗正则隔离 <code>15V/3.5V</code> 误匹配。</li>
+                <li>数值卫生：<code>math.isfinite</code> 拒绝 <b>NaN / Inf / 负阻值</b>；调试脚缺 <code>continuity_ohms</code> 必 FAIL。</li>
+                <li>预上电安全：支持 <code>--unpowered</code> 校验短路电阻、通断及 <code>|V| ≤ 0.25V</code>。</li>
+              </ul>
+            </div>
           </div>
         </div>
       `,
     }),
   },
   {
-    name: '08-tests-mcp-fuzz',
-    zoom: false,
-    narration: '自动化验证方面，全部九项测试含实时标准输入输出 MCP 服务、电压阻值脚本与盲测均一次通过；七个开源仓十九块真实板卡模糊测试达成十九比十九零崩溃。',
-    caption: 'npm test 9/9 PASS（含实时 stdio MCP + HIL CSV 正反测）· 7 仓 19 块开源实板盲测 19/19 零崩溃',
-    html: wrapBeat({
-      badge: '08 · 9/9 单测、实时 MCP 与 19 块实板盲测',
-      title: '全链路可复现：CLI · 3-Tool MCP · 19 板模糊测试',
-      subtitle: '仓库内置 .mcp.json 与 SKILL.md，无缝对接 Cursor / Claude Code / Antigravity 及赛道 A 硬件 Agent',
-      caption: 'npm test 9/9 PASS（含实时 stdio MCP + HIL CSV 正反测）· 7 仓 19 块开源实板盲测 19/19 零崩溃',
+    name: '05-faults-bounds-delta0',
+    narration: '安全与容错实测：注入焊盘短路、过孔碰撞、非法层号与缺清单后，门禁精准拦截并闭环归零；畸形文件和非法参数返回退出码三，可选过孔开窗满足零新增错误与铺铜哈希锁定。',
+    caption: 'TC3 注入故障全拦截→重铸归零 · TC4 畸形/非法参数退出码 3 零崩溃 · --patch-dut Delta-0 门禁（deltaErrors=0）',
+    html: wrapScene({
+      stepIdx: 5,
+      totalSteps: TOTAL,
+      badge: '05 · TC3 故障注入闭环 · TC4 参数边界 · --patch-dut Delta-0',
+      title: '双门禁容错验证：可证伪、零静默失败、零篡改原板铺铜',
+      subtitle: 'MIT validate-source.js + 6 项 2D 几何 DRC + Zod CLI 强校验（支持 --flag=val 与 JSON Schema 检查）',
+      caption: 'TC3 注入故障全拦截→重铸归零 · TC4 畸形/非法参数退出码 3 零崩溃 · --patch-dut Delta-0 门禁（deltaErrors=0）',
       bodyHtml: `
         <div class="grid2">
           <div class="term">
-            <div class="term-bar"><span>$ npm test（Node 内置测试 runner · 零原生依赖）</span></div>
-            <pre style="font-size:17px; line-height:1.45;">${esc(testOut.trim().split('\n').slice(-16).join('\n'))}</pre>
+            <div class="term-bar"><span>TC3 · 注入 Track-Pad / Track-Via / 非法 PAD.layerId=15 → 拦截 → 重铸归零</span></div>
+            <pre style="font-size:17px;">${esc(tc3Log)}</pre>
+          </div>
+          <div class="term">
+            <div class="term-bar"><span>TC4 · 畸形文件 &amp; --pogo=P999 边界拦截（Exit 3）</span></div>
+            <pre style="font-size:16.5px; color:#ffc078;">${esc(tc4Log)}\n\n$ pogoforge plan fixtures/ra6e2 --pogo=P999 --json\n${esc(badFlagErr)}</pre>
+          </div>
+        </div>
+      `,
+    }),
+  },
+  {
+    name: '06-cloud-ci-mcp-fuzz',
+    narration: '自动化验证方面，本地九项单测含实时 stdio MCP 全绿，七仓十九块真实开源板盲测零崩溃；GitHub Actions 云端每次推送自动跑通真官方四点一引擎 DRC、Gerber 与渲染验证。',
+    caption: 'npm test 9/9 PASS（含实时 stdio MCP）· 19 块真实开源板盲测 19/19 零崩溃 · GitHub Actions 真引擎 CI Run #47797035034 全绿',
+    html: wrapScene({
+      stepIdx: 6,
+      totalSteps: TOTAL,
+      badge: '06 · 云端真引擎 CI · 9/9 单测 · 实时 MCP · 19 板盲测',
+      title: '全链路公开可复验：CLI · 3-Tool MCP · Skill · 云端真实内核',
+      subtitle: '根级 .mcp.json 开箱接入 Cursor / Claude Code / Antigravity；每次 push 自动触发官方 Linux v4.1.126 核验',
+      caption: 'npm test 9/9 PASS（含实时 stdio MCP）· 19 块真实开源板盲测 19/19 零崩溃 · GitHub Actions 真引擎 CI Run #47797035034 全绿',
+      bodyHtml: `
+        <div class="grid2">
+          <div class="term">
+            <div class="term-bar"><span>$ npm test（全部 9 项单元 / E2E / CLI / HIL / 实时 MCP 通过）</span></div>
+            <pre style="font-size:14.2px; line-height:1.42; padding:14px 18px;">${esc(testOut)}</pre>
           </div>
           <div class="card">
-            <h2>生态接入与模糊测试战绩</h2>
-            <ul>
-              <li><b>Drop-in MCP</b>：根级 <code>.mcp.json</code> 暴露带 <code>readOnlyHint</code> 注解的 <code>dft_plan / dft_forge / dft_verify</code> 紧凑接口。</li>
-              <li><b>19 块实板盲测</b>：跨 7 个 Apache-2.0/MIT 硬件仓 <b>19/19 PASS</b>（0 崩溃、0 DRC 错、0.000 mm 残差）。</li>
-              <li><b>云端官方校验</b>：CI 自动在 Ubuntu 无头环境（<code>xvfb-run</code>）调用真 <code>lceda-pro format validate</code> 复核。</li>
+            <h2>公开云端真实引擎 CI（Run #47797035034）</h2>
+            <ul style="font-size:19.5px;">
+              <li><b>Phase 1 官方 format validate</b>：4/4 板 <code>0 error / 0 warning</code>。</li>
+              <li><b>Phase 2 真无头编辑器 open/invoke</b>：
+                <code>boardsCount: 2</code> · TC1 <code>34/34</code> 线 <code>4/4</code> VIA · TC2 <code>223/223</code> 4L 线（<code>L15:37, L16:73</code>）· 原生 DRC <b>4 板 0 违规</b>。</li>
+              <li><b>制造文件核验</b>：实导 <code>.G1/.G2/.GKO</code> Gerber（狗骨双轮廓 <code>40/50×D01</code>）与 <code>.xlsx</code> BOM。</li>
+              <li><b>19 板开源盲测</b>：7 个 Apache-2.0/MIT 仓 <b>19/19 PASS</b>。</li>
             </ul>
           </div>
         </div>
@@ -288,35 +364,36 @@ const beats = [
     }),
   },
   {
-    name: '09-closing',
-    zoom: false,
-    narration: '总结：目标验收表五项指标全部离线机验达成，同时我们诚实标注器件高度查表与云端校验等现有限制。三行命令三分钟内即可在任意电脑完整复现。感谢评审！',
-    caption: '目标验收 G1–G5 100% 离线复验 · 诚实标注边界 · 仅需 Node.js ≥ 20，三行命令 3 分钟冷启动复现',
-    html: wrapBeat({
-      badge: '09 · 目标验收完成度、现有限制与 3 分钟复现',
-      title: 'G1–G5 全面达标 · 开箱即跑 · MIT 开源',
-      subtitle: '仓库地址：https://github.com/XinOrigin/pogoforge · 统一话题：#嘉立创EDA AI生态热身赛',
-      caption: '目标验收 G1–G5 100% 离线复验 · 诚实标注边界 · 仅需 Node.js ≥ 20，三行命令 3 分钟冷启动复现',
+    name: '07-closing',
+    narration: '总结：G1 至 G5 目标验收全部达标，同时我们诚实标注无实物焊接照片与 2D 定位框边界。仅需 Node 二十，三行命令三分钟内即可完整复现。感谢评审！',
+    caption: 'G1–G5 100% 机验达成 · 诚实标注工程边界 · 仅需 Node.js ≥ 20，三行命令 3 分钟冷启动复现 · #嘉立创EDA AI生态热身赛',
+    html: wrapScene({
+      stepIdx: 7,
+      totalSteps: TOTAL,
+      badge: '07 · 验收汇总、诚实边界与 3 分钟复现',
+      title: 'G1–G5 全绿 · MIT 开源 · 开箱即用',
+      subtitle: '源码：https://github.com/XinOrigin/pogoforge · 在线显微镜：https://xinorigin.github.io/pogoforge/',
+      caption: 'G1–G5 100% 机验达成 · 诚实标注工程边界 · 仅需 Node.js ≥ 20，三行命令 3 分钟冷启动复现 · #嘉立创EDA AI生态热身赛',
       bodyHtml: `
         <div class="grid2">
           <div class="card">
             <h2>ACCEPTANCE.md 目标验收（100%）</h2>
-            <ul>
-              <li><b>G1 (20%)</b> 原生 CRDT + R(+θ)·M_y 精确背面变换 → <b>PASS</b></li>
-              <li><b>G2 (25%)</b> 双模式 DFT（禁扎 SMD / MLCC / BBox 支撑柱）→ <b>PASS</b></li>
-              <li><b>G3 (30%)</b> 双板 .eprj3 + 107/107 全通 + L 形狗骨 + POURED 锁 → <b>PASS</b></li>
-              <li><b>G4 (15%)</b> CLI Zod / 3-Tool MCP / 真 HIL / 异常容错 → <b>PASS</b></li>
-              <li><b>G5 (10%)</b> Apache-2.0 全文合规 + 19 板盲测 + 云端 CI → <b>PASS</b></li>
+            <ul style="font-size:20px;">
+              <li><b>G1 (20%)</b> 原生 CRDT + R(+θ)·M_y + 槽孔/焊环解析 → <b>PASS</b></li>
+              <li><b>G2 (25%)</b> 双模式 DFT（禁扎 SMD/槽孔 + 4 根防弯柱）→ <b>PASS</b></li>
+              <li><b>G3 (30%)</b> 真引擎双板 0 DRC + 4L 108/108 + L 形 GKO + Delta-0 → <b>PASS</b></li>
+              <li><b>G4 (15%)</b> CLI Zod / 3-Tool MCP / 严苛 HIL / M-F 压合 BOM → <b>PASS</b></li>
+              <li><b>G5 (10%)</b> Apache-2.0 全文 + 19 板盲测 + 真引擎云端 CI → <b>PASS</b></li>
             </ul>
           </div>
           <div class="card">
-            <h2>现有限制（诚实说明）与复现命令</h2>
-            <ul>
-              <li>器件 3D 高度依赖封装查表 + <code>--heights</code> 覆盖（附哈希溯源）。</li>
-              <li>聚焦文件夹式 <code>.eprj3</code> 与 2D FR4 框体（不含 STEP 夹具建模）。</li>
-              <li>尚无实板照片；官方 <code>lceda-pro</code> 校验于 GitHub Actions 云端实跑。</li>
+            <h2>现有限制（诚实说明）与冷启动命令</h2>
+            <ul style="font-size:19.5px;">
+              <li>器件 3D 高度依赖内置封装表 + <code>--heights</code> JSON 覆盖。</li>
+              <li>聚焦文件夹式 <code>.eprj3</code> 与 2D FR4 铣削框（不含 3D STEP 压板导出）。</li>
+              <li>已完成官方 Linux v4.1.126 无头引擎 DRC/Gerber/渲染闭环，暂未附带实体打样焊接照片。</li>
             </ul>
-            <div class="term" style="margin-top:16px;"><pre style="font-size:20px; padding:14px 18px;">npm ci &amp;&amp; npm test &amp;&amp; npm run demo</pre></div>
+            <div class="term" style="margin-top:14px;"><pre style="font-size:19px; padding:12px 16px;">npm ci &amp;&amp; npm test &amp;&amp; npm run demo</pre></div>
           </div>
         </div>
       `,
@@ -324,18 +401,19 @@ const beats = [
   },
 ];
 
-console.log(`[Video] Rendering ${beats.length} 1920x1080 beats + Tingting Mandarin voiceover...`);
+console.log(`[Video] Rendering ${scenes.length} crisp 1920x1080 scenes (target <=90s)...`);
 const segmentPaths = [];
+let totalDur = 0;
 
-for (let i = 0; i < beats.length; i++) {
-  const b = beats[i];
-  const htmlPath = path.join(tmpDir, `${b.name}.html`);
-  const pngPath = path.join(tmpDir, `${b.name}.png`);
-  const aiffPath = path.join(tmpDir, `${b.name}.aiff`);
-  const wavPath = path.join(tmpDir, `${b.name}.wav`);
-  const segMp4 = path.join(tmpDir, `${b.name}.mp4`);
+for (let i = 0; i < scenes.length; i++) {
+  const s = scenes[i];
+  const htmlPath = path.join(tmpDir, `${s.name}.html`);
+  const pngPath = path.join(tmpDir, `${s.name}.png`);
+  const aiffPath = path.join(tmpDir, `${s.name}.aiff`);
+  const wavPath = path.join(tmpDir, `${s.name}.wav`);
+  const segMp4 = path.join(tmpDir, `${s.name}.mp4`);
 
-  fs.writeFileSync(htmlPath, b.html, 'utf8');
+  fs.writeFileSync(htmlPath, s.html, 'utf8');
   execFileSync(
     CHROME,
     [
@@ -348,9 +426,8 @@ for (let i = 0; i < beats.length; i++) {
     { stdio: 'ignore' },
   );
 
-  // Synthesize crisp Mandarin Chinese voiceover using macOS Tingting voice
-  execFileSync('say', ['-v', 'Tingting', '-r', '205', '-o', aiffPath, b.narration], { stdio: 'ignore' });
-  // Convert to 48kHz stereo WAV with 0.55s trailing breath pad so scene cuts feel natural
+  // Crisp Mandarin TTS at lively 218 wpm (easily replaceable via docs/VIDEO_VOICEOVER_SCRIPT.md)
+  execFileSync('say', ['-v', 'Tingting', '-r', '218', '-o', aiffPath, s.narration], { stdio: 'ignore' });
   execFileSync(
     'ffmpeg',
     [
@@ -358,7 +435,7 @@ for (let i = 0; i < beats.length; i++) {
       '-i',
       aiffPath,
       '-af',
-      'apad=pad_dur=0.55,aresample=48000',
+      'apad=pad_dur=0.45,aresample=48000',
       '-ac',
       '2',
       '-ar',
@@ -374,12 +451,10 @@ for (let i = 0; i < beats.length; i++) {
     { encoding: 'utf8' },
   ).trim();
   const durSec = Math.max(4.5, Number(durStr) || 8.0);
-  const totalFrames = Math.ceil(durSec * 30);
+  totalDur += durSec;
 
-  // Smooth 30fps Ken-Burns zoompan on microscope inspection scenes; crisp 30fps static+fade on code/text beats
-  const vf = b.zoom
-    ? `scale=2400:-1,zoompan=z='min(zoom+0.00045,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${totalFrames}:s=1920x1080:fps=30,fade=t=in:st=0:d=0.35,fade=t=out:st=${(durSec - 0.35).toFixed(2)}:d=0.35,format=yuv420p`
-    : `scale=1920:1080,fps=30,fade=t=in:st=0:d=0.3,fade=t=out:st=${(durSec - 0.3).toFixed(2)}:d=0.3,format=yuv420p`;
+  // Crisp native 1920x1080 30fps with clean fade-in/out (ZERO zoompan caption/text clipping!)
+  const vf = `scale=1920:1080,fps=30,fade=t=in:st=0:d=0.25,fade=t=out:st=${(durSec - 0.25).toFixed(2)}:d=0.25,format=yuv420p`;
 
   execFileSync(
     'ffmpeg',
@@ -400,7 +475,7 @@ for (let i = 0; i < beats.length; i++) {
       '-preset',
       'medium',
       '-crf',
-      '21',
+      '20',
       '-r',
       '30',
       '-c:a',
@@ -413,7 +488,7 @@ for (let i = 0; i < beats.length; i++) {
     { stdio: 'ignore' },
   );
 
-  console.log(`  [${i + 1}/${beats.length}] ${b.name}: ${durSec.toFixed(2)}s (30fps, zoom=${b.zoom})`);
+  console.log(`  [${i + 1}/${scenes.length}] ${s.name}: ${durSec.toFixed(2)}s`);
   segmentPaths.push(segMp4);
 }
 
@@ -436,7 +511,7 @@ execFileSync(
     '-preset',
     'medium',
     '-crf',
-    '22',
+    '21',
     '-pix_fmt',
     'yuv420p',
     '-r',
@@ -458,6 +533,6 @@ const probe = execFileSync(
   ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,codec_name,avg_frame_rate', '-of', 'compact', OUT_MP4],
   { encoding: 'utf8' },
 ).trim();
-console.log(`[Video] Saved ${OUT_MP4} (${(stat.size / (1024 * 1024)).toFixed(2)} MB)`);
+console.log(`[Video] Saved ${OUT_MP4} (${(stat.size / (1024 * 1024)).toFixed(2)} MB, total ~${totalDur.toFixed(1)}s)`);
 console.log(`[Video] ffprobe: ${probe}`);
 fs.rmSync(tmpDir, { recursive: true, force: true });

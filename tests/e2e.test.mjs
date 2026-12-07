@@ -146,7 +146,7 @@ test('TC1 — Normal 2L Bring-Up Jig (RA6E2-eprj3): safe SWD pinout, CNC dogbone
   }
 });
 
-test('TC2 — 4L Multi-Layer Stress & L-Shaped Cavity (CyberTrack-A4): 107/107 100% routed, TRUE_POLYGON poka-yoke, POURED lock', () => {
+test('TC2 — 4L Multi-Layer Stress & L-Shaped Cavity (CyberTrack-A4): 108/108 100% routed, TRUE_POLYGON poka-yoke, POURED lock', () => {
   const out = mkTmpDir('tc2-cybertrack');
   try {
     // 2A: Default read-only bringup bans populated SMD & tented vias honestly

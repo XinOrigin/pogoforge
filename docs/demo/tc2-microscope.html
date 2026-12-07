@@ -1,0 +1,2327 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<title>PogoForge Microscope — CyberTrack-A4</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { color-scheme: dark; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b0f17; color: #e9ecef; display: grid; grid-template-columns: minmax(0, 1fr) 440px; height: 100vh; width: 100vw; overflow: hidden; }
+  .stage { display: flex; flex-direction: column; border-right: 1px solid #212a3a; min-width: 0; min-height: 0; height: 100vh; }
+  .toolbar { padding: 10px 16px; background: #111827; border-bottom: 1px solid #212a3a; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; flex-shrink: 0; }
+  .toolbar h1 { font-size: 15px; margin: 0; color: #f8f9fa; }
+  .toolbar label { font-size: 12px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; background: #1e293b; padding: 4px 10px; border-radius: 6px; }
+  .canvas-wrap { flex: 1; min-height: 0; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 14px; overflow: hidden; }
+  svg { width: 100%; height: 100%; max-width: 100%; max-height: 100%; display: block; background: #0d1320; border: 1px solid #1f2937; border-radius: 8px; }
+  .sidebar { padding: 14px; overflow-y: auto; overflow-x: hidden; background: #0f1623; font-size: 12px; min-height: 0; height: 100vh; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .card { background: #172133; border: 1px solid #26344d; border-radius: 8px; padding: 8px 10px; }
+  .card .k { color: #94a3b8; font-size: 11px; }
+  .card .v { font-size: 15px; font-weight: 700; margin-top: 2px; color: #f8fafc; }
+  .pill { display: inline-block; padding: 2px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; white-space: nowrap; }
+  .pill.ok { background: rgba(32, 201, 151, 0.2); color: #63e6be; border: 1px solid #20c997; }
+  .pill.warn { background: rgba(255, 146, 43, 0.2); color: #ffc078; border: 1px solid #ff922b; }
+  table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 8px; font-size: 11.5px; }
+  th, td { text-align: left; padding: 5px 4px; border-bottom: 1px solid #1f2a3d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  th { color: #94a3b8; font-weight: 600; position: sticky; top: 0; background: #0f1623; }
+  .net-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .coord-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #cbd5e1; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="toolbar">
+      <h1>PogoForge · CyberTrack-A4 (ICT / P50)</h1>
+      <label><input type="checkbox" checked onchange="toggle('layer-carrier', this.checked)"/> Carrier PCB (4L)</label>
+      <label><input type="checkbox" checked onchange="toggle('layer-guide', this.checked)"/> FR4 Locating Plate</label>
+      <label><input type="checkbox" checked onchange="toggle('layer-dut', this.checked)"/> DUT Outline &amp; MLCC Keepouts</label>
+      <label><input type="checkbox" checked onchange="toggle('layer-mech', this.checked)"/> Force Centroid &amp; Support Posts</label>
+    </div>
+    <div class="canvas-wrap">
+      <svg viewBox="-160 -160 5201.89 4414.487999999999" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+        <g id="layer-carrier">
+          <rect x="0" y="0" width="4881.89" height="4094.488" fill="#111b2e" stroke="#e599f7" stroke-width="10"/>
+          <line x1="2273.624" y1="669.291" x2="2190.945" y2="177.165" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>VOL_DN (L1)</title></line>
+<line x1="2175.194" y1="669.291" x2="2090.945" y2="177.165" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>VOL_UP (L1)</title></line>
+<line x1="2076.774" y1="669.291" x2="1990.945" y2="177.165" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>TALK (L1)</title></line>
+<line x1="2824.805" y1="708.661" x2="2690.945" y2="177.165" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>OLED_SDA (L1)</title></line>
+<line x1="2726.375" y1="708.661" x2="2590.945" y2="177.165" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>OLED_SCL (L1)</title></line>
+<line x1="3356.297" y1="708.661" x2="3190.945" y2="177.165" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>US_ECHO (L1)</title></line>
+<line x1="3257.877" y1="708.661" x2="3090.945" y2="177.165" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>US_TRIG (L1)</title></line>
+<line x1="2421.26" y1="3346.456" x2="2290.945" y2="3917.323" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB2 (L1)</title></line>
+<line x1="3326.772" y1="3326.776" x2="3390.945" y2="3917.323" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>ENC_VCC (L1)</title></line>
+<line x1="3533.427" y1="3425.197" x2="3890.945" y2="3917.323" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>BUBBLE_5V_OUT (L1)</title></line>
+<line x1="4104.368" y1="3228.346" x2="4704.724" y2="3347.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>ACT_CLR_N (L1)</title></line>
+<line x1="2494.095" y1="3313.386" x2="2690.945" y2="3917.323" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>DRIVE_ARMED (L1)</title></line>
+<line x1="4104.368" y1="1377.953" x2="4704.724" y2="1147.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>GND_SYS (L1)</title></line>
+<line x1="3159.447" y1="708.661" x2="2790.945" y2="177.165" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>3V3_CTRL (L1)</title></line>
+<line x1="2598.819" y1="3327.165" x2="2570.079" y2="3363.779" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_EN (L2)</title></line>
+<line x1="2570.079" y1="3363.779" x2="2570.079" y2="3401.575" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_EN (L2)</title></line>
+<line x1="2570.079" y1="3401.575" x2="2645.669" y2="3477.165" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_EN (L2)</title></line>
+<line x1="2645.669" y1="3477.165" x2="2645.669" y2="3489.764" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_EN (L2)</title></line>
+<line x1="2645.669" y1="3489.764" x2="2784.252" y2="3628.346" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_EN (L2)</title></line>
+<line x1="2784.252" y1="3628.346" x2="2784.252" y2="3817.323" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_EN (L2)</title></line>
+<line x1="2784.252" y1="3817.323" x2="2890.945" y2="3917.323" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_EN (L2)</title></line>
+<line x1="2612.201" y1="3377.957" x2="2990.945" y2="3917.323" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>PWM_A_SAFE (L1)</title></line>
+<line x1="757.231" y1="1102.358" x2="177.165" y2="747.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>USB_DP (L1)</title></line>
+<line x1="4005.868" y1="3228.346" x2="4005.868" y2="3193.346" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>RUN_SOURCE (L1)</title></line>
+<line x1="4005.868" y1="3193.346" x2="4704.724" y2="3193.346" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>RUN_SOURCE (L1)</title></line>
+<line x1="4704.724" y1="3193.346" x2="4704.724" y2="3247.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>RUN_SOURCE (L1)</title></line>
+<line x1="4005.868" y1="1377.953" x2="4036.577" y2="1347.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MAIN_SWITCH (L15)</title></line>
+<line x1="4036.577" y1="1347.244" x2="4704.724" y2="1347.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MAIN_SWITCH (L15)</title></line>
+<line x1="2684.444" y1="3421.027" x2="3190.945" y2="3917.323" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>PWM_B_SAFE (L1)</title></line>
+<line x1="4011.811" y1="1566.929" x2="4704.724" y2="1747.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>ACT_FUSED (L1)</title></line>
+<line x1="2224.41" y1="3346.456" x2="1790.945" y2="3917.323" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB1 (L1)</title></line>
+<line x1="3975.598" y1="866.142" x2="4704.724" y2="747.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>PACK_4S (L1)</title></line>
+<line x1="873.271" y1="1136.888" x2="466.809" y2="1136.888" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>AMP_BCLK (L1)</title></line>
+<line x1="466.809" y1="1136.888" x2="177.165" y2="847.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>AMP_BCLK (L1)</title></line>
+<line x1="3933.071" y1="1342.519" x2="4704.724" y2="1247.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>ENC_B1 (L15)</title></line>
+<line x1="957.321" y1="1413.508" x2="177.165" y2="1347.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>IO20 (L1)</title></line>
+<line x1="1633.859" y1="3346.456" x2="1090.945" y2="3917.323" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MA1 (L1)</title></line>
+<line x1="684.431" y1="959.138" x2="177.165" y2="347.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CC2 (L1)</title></line>
+<line x1="852.741" y1="1067.258" x2="432.727" y2="647.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>AMP_DATA (L15)</title></line>
+<line x1="432.727" y1="647.244" x2="177.165" y2="647.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>AMP_DATA (L15)</title></line>
+<line x1="2287.795" y1="3217.126" x2="2287.795" y2="3520.473" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_PWDN (L1)</title></line>
+<line x1="2287.795" y1="3520.473" x2="1890.945" y2="3917.323" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_PWDN (L1)</title></line>
+<line x1="957.791" y1="1279.728" x2="409.649" y2="1279.728" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>WATER_EN (L1)</title></line>
+<line x1="409.649" y1="1279.728" x2="177.165" y2="1047.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>WATER_EN (L1)</title></line>
+<line x1="757.231" y1="1028.448" x2="757.231" y2="447.244" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>USB_DN (L16)</title></line>
+<line x1="757.231" y1="447.244" x2="177.165" y2="447.244" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>USB_DN (L16)</title></line>
+<line x1="3326.772" y1="3228.346" x2="3790.945" y2="3917.323" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>5V_CTRL (L1)</title></line>
+<line x1="1594.488" y1="992.126" x2="1790.945" y2="177.165" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_HREF (L1)</title></line>
+<line x1="1830.709" y1="3346.456" x2="1190.945" y2="3917.323" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MA2 (L1)</title></line>
+<line x1="3846.457" y1="1460.63" x2="4704.724" y2="1547.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>ACT_GATE (L1)</title></line>
+<line x1="4062.992" y1="2362.205" x2="4704.724" y2="2947.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>ARM_CLK (L1)</title></line>
+<line x1="1031.496" y1="1153.543" x2="1020.472" y2="1159.055" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D4 (L16)</title></line>
+<line x1="1020.472" y1="1159.055" x2="907.087" y2="1159.055" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D4 (L16)</title></line>
+<line x1="907.087" y1="1159.055" x2="894.488" y2="1171.653" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D4 (L16)</title></line>
+<line x1="894.488" y1="1171.653" x2="881.89" y2="1171.653" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D4 (L16)</title></line>
+<line x1="881.89" y1="1171.653" x2="869.291" y2="1184.252" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D4 (L16)</title></line>
+<line x1="869.291" y1="1184.252" x2="768.504" y2="1184.252" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D4 (L16)</title></line>
+<line x1="768.504" y1="1184.252" x2="667.717" y2="1083.464" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D4 (L16)</title></line>
+<line x1="667.717" y1="1083.464" x2="327.559" y2="1083.464" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D4 (L16)</title></line>
+<line x1="327.559" y1="1083.464" x2="289.764" y2="1045.669" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D4 (L16)</title></line>
+<line x1="289.764" y1="1045.669" x2="277.165" y2="1045.669" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D4 (L16)</title></line>
+<line x1="277.165" y1="1045.669" x2="177.165" y2="947.244" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D4 (L16)</title></line>
+<line x1="1248.032" y1="3074.803" x2="990.945" y2="3917.323" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>WATER_SW_EN (L1)</title></line>
+<line x1="2489.173" y1="3037.401" x2="2390.945" y2="3917.323" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>TRACK_READY (L1)</title></line>
+<line x1="921.26" y1="1039.37" x2="429.134" y2="547.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MIC_DATA (L15)</title></line>
+<line x1="429.134" y1="547.244" x2="177.165" y2="547.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MIC_DATA (L15)</title></line>
+<line x1="2608.305" y1="1062.992" x2="2490.945" y2="177.165" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>SPK_N (L1)</title></line>
+<line x1="2509.805" y1="1062.992" x2="2390.945" y2="177.165" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>SPK_P (L1)</title></line>
+<line x1="3196.85" y1="1019.685" x2="2890.945" y2="177.165" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MAIN_REQ (L15)</title></line>
+<line x1="2903.506" y1="3425.197" x2="3690.945" y2="3917.323" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>AUX_5V_OUT (L15)</title></line>
+<line x1="3911.283" y1="2342.517" x2="4704.724" y2="2847.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>ACT_ARMED (L15)</title></line>
+<line x1="1098.161" y1="1379.728" x2="177.165" y2="1147.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>IO19 (L15)</title></line>
+<line x1="690.908" y1="2933.071" x2="177.165" y2="3747.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CHIP_EN (L1)</title></line>
+<line x1="2491.339" y1="2952.362" x2="2526.339" y2="2952.362" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_A_EN (L15)</title></line>
+<line x1="2526.339" y1="2952.362" x2="2526.339" y2="3917.323" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_A_EN (L15)</title></line>
+<line x1="2526.339" y1="3917.323" x2="2490.945" y2="3917.323" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_A_EN (L15)</title></line>
+<line x1="3748.032" y1="1472.441" x2="3922.835" y2="1647.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>ACT_GATE_SINK (L15)</title></line>
+<line x1="3922.835" y1="1647.244" x2="4704.724" y2="1647.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>ACT_GATE_SINK (L15)</title></line>
+<line x1="2092.52" y1="3111.22" x2="1490.945" y2="3917.323" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_IN1 (L1)</title></line>
+<line x1="1555.531" y1="1179.718" x2="1555.531" y2="312.579" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>AMP_LRCK (L1)</title></line>
+<line x1="1555.531" y1="312.579" x2="1690.945" y2="177.165" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>AMP_LRCK (L1)</title></line>
+<line x1="3760.827" y1="1772.638" x2="4330.118" y2="1772.638" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>ENC_A1 (L1)</title></line>
+<line x1="4330.118" y1="1772.638" x2="4704.724" y2="2147.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>ENC_A1 (L1)</title></line>
+<line x1="3688.976" y1="3074.803" x2="4704.724" y2="3147.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>BUBBLE_SW_EN (L1)</title></line>
+<line x1="3956.693" y1="1929.134" x2="4704.724" y2="2647.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>ACT_FEED (L1)</title></line>
+<line x1="4153.543" y1="1929.134" x2="4704.724" y2="1047.244" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>VBAT_ACT (L16)</title></line>
+<line x1="2380.906" y1="2905.315" x2="2090.945" y2="3195.276" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB_IP (L15)</title></line>
+<line x1="2090.945" y1="3195.276" x2="2090.945" y2="3917.323" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB_IP (L15)</title></line>
+<line x1="2491.339" y1="2857.677" x2="2494.488" y2="2872.441" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>TRACK_CLR_N (L2)</title></line>
+<line x1="2494.488" y1="2872.441" x2="2494.488" y2="2897.638" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>TRACK_CLR_N (L2)</title></line>
+<line x1="2494.488" y1="2897.638" x2="2532.283" y2="2935.433" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>TRACK_CLR_N (L2)</title></line>
+<line x1="2532.283" y1="2935.433" x2="2532.283" y2="3640.945" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>TRACK_CLR_N (L2)</title></line>
+<line x1="2532.283" y1="3640.945" x2="2544.882" y2="3653.543" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>TRACK_CLR_N (L2)</title></line>
+<line x1="2544.882" y1="3653.543" x2="2544.882" y2="3867.716" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>TRACK_CLR_N (L2)</title></line>
+<line x1="2544.882" y1="3867.716" x2="2590.945" y2="3917.323" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>TRACK_CLR_N (L2)</title></line>
+<line x1="3637.795" y1="1406.496" x2="4704.724" y2="1447.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>ENC_B2 (L1)</title></line>
+<line x1="1196.85" y1="2007.874" x2="177.165" y2="2347.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D1 (L1)</title></line>
+<line x1="3716.535" y1="1811.023" x2="4268.503" y2="1811.023" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>T1_CH2 (L1)</title></line>
+<line x1="4268.503" y1="1811.023" x2="4704.724" y2="2247.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>T1_CH2 (L1)</title></line>
+<line x1="2022.641" y1="3040.257" x2="1390.945" y2="3671.953" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_A_IN1 (L15)</title></line>
+<line x1="1390.945" y1="3671.953" x2="1390.945" y2="3917.323" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_A_IN1 (L15)</title></line>
+<line x1="3751.969" y1="2228.346" x2="4185.826" y2="2228.346" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>T3_CH1 (L1)</title></line>
+<line x1="4185.826" y1="2228.346" x2="4704.724" y2="2747.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>T3_CH1 (L1)</title></line>
+<line x1="3636.811" y1="1642.716" x2="4704.724" y2="1847.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>ENC_A2 (L15)</title></line>
+<line x1="2396.654" y1="2842.519" x2="2190.945" y2="3048.228" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_A_IN2 (L16)</title></line>
+<line x1="2190.945" y1="3048.228" x2="2190.945" y2="3917.323" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_A_IN2 (L16)</title></line>
+<line x1="1244.095" y1="1980.315" x2="1234.646" y2="1977.953" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>D3_1V8 (L16)</title></line>
+<line x1="1234.646" y1="1977.953" x2="1222.047" y2="1977.953" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>D3_1V8 (L16)</title></line>
+<line x1="1222.047" y1="1977.953" x2="1209.449" y2="1965.354" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>D3_1V8 (L16)</title></line>
+<line x1="1209.449" y1="1965.354" x2="1146.457" y2="1965.354" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>D3_1V8 (L16)</title></line>
+<line x1="1146.457" y1="1965.354" x2="932.283" y2="2179.527" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>D3_1V8 (L16)</title></line>
+<line x1="932.283" y1="2179.527" x2="541.732" y2="2179.527" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>D3_1V8 (L16)</title></line>
+<line x1="541.732" y1="2179.527" x2="529.134" y2="2192.126" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>D3_1V8 (L16)</title></line>
+<line x1="529.134" y1="2192.126" x2="226.772" y2="2192.126" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>D3_1V8 (L16)</title></line>
+<line x1="226.772" y1="2192.126" x2="177.165" y2="2247.244" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>D3_1V8 (L16)</title></line>
+<line x1="2555.118" y1="2830.708" x2="2790.945" y2="3066.535" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>AUX_EN (L15)</title></line>
+<line x1="2790.945" y1="3066.535" x2="2790.945" y2="3917.323" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>AUX_EN (L15)</title></line>
+<line x1="2308.355" y1="2823.964" x2="1990.945" y2="3141.374" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>EN_CAM_IO (L15)</title></line>
+<line x1="1990.945" y1="3141.374" x2="1990.945" y2="3917.323" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>EN_CAM_IO (L15)</title></line>
+<line x1="1789.37" y1="1312.992" x2="1890.945" y2="177.165" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_1V8 (L1)</title></line>
+<line x1="1220.472" y1="2074.803" x2="748.031" y2="2547.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>D6_1V8 (L1)</title></line>
+<line x1="748.031" y1="2547.244" x2="177.165" y2="2547.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>D6_1V8 (L1)</title></line>
+<line x1="3710.63" y1="1864.173" x2="4704.724" y2="2447.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>T1_CH1 (L15)</title></line>
+<line x1="816.892" y1="2283.464" x2="177.165" y2="3247.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>BOOT_STOP_N (L15)</title></line>
+<line x1="3244.095" y1="1322.834" x2="2990.945" y2="1069.684" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>PROTECTED (L16)</title></line>
+<line x1="2990.945" y1="1069.684" x2="2990.945" y2="177.165" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>PROTECTED (L16)</title></line>
+<line x1="3630.315" y1="2558.858" x2="4704.724" y2="3047.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>VM_GOOD (L1)</title></line>
+<line x1="1298.228" y1="2024.606" x2="1272.441" y2="2066.142" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D2 (L16)</title></line>
+<line x1="1272.441" y1="2066.142" x2="1272.441" y2="2078.74" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D2 (L16)</title></line>
+<line x1="1272.441" y1="2078.74" x2="1184.252" y2="2166.929" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D2 (L16)</title></line>
+<line x1="1184.252" y1="2166.929" x2="1171.654" y2="2166.929" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D2 (L16)</title></line>
+<line x1="1171.654" y1="2166.929" x2="1020.472" y2="2318.11" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D2 (L16)</title></line>
+<line x1="1020.472" y1="2318.11" x2="831.496" y2="2318.11" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D2 (L16)</title></line>
+<line x1="831.496" y1="2318.11" x2="818.898" y2="2330.708" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D2 (L16)</title></line>
+<line x1="818.898" y1="2330.708" x2="289.764" y2="2330.708" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D2 (L16)</title></line>
+<line x1="289.764" y1="2330.708" x2="177.165" y2="2447.244" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D2 (L16)</title></line>
+<line x1="3541.535" y1="1749.016" x2="3839.763" y2="2047.244" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>T3_CH2 (L16)</title></line>
+<line x1="3839.763" y1="2047.244" x2="4704.724" y2="2047.244" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>T3_CH2 (L16)</title></line>
+<line x1="1388.78" y1="1386.811" x2="1249.213" y2="1247.244" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>PCLK_1V8 (L16)</title></line>
+<line x1="1249.213" y1="1247.244" x2="177.165" y2="1247.244" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>PCLK_1V8 (L16)</title></line>
+<line x1="2201.181" y1="2775.394" x2="1690.945" y2="3917.323" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>EN_CAM_AV (L16)</title></line>
+<line x1="2343.36" y1="1450.818" x2="2290.945" y2="177.165" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>U4_FB (L1)</title></line>
+<line x1="2648.88" y1="2716.538" x2="3090.945" y2="3158.603" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>BUBBLE_EN (L16)</title></line>
+<line x1="3090.945" y1="3158.603" x2="3090.945" y2="3917.323" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>BUBBLE_EN (L16)</title></line>
+<line x1="1350.394" y1="2090.551" x2="793.701" y2="2647.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D6 (L1)</title></line>
+<line x1="793.701" y1="2647.244" x2="177.165" y2="2647.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D6 (L1)</title></line>
+<line x1="3551.181" y1="1909.449" x2="4704.724" y2="2547.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>DRIVE_FUSED (L15)</title></line>
+<line x1="3492.121" y1="1811.027" x2="4704.724" y2="2347.244" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>VM_GOOD_N (L2)</title></line>
+<line x1="3398.032" y1="1676.378" x2="4433.858" y2="1676.378" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>VM_SENSE (L2)</title></line>
+<line x1="4433.858" y1="1676.378" x2="4704.724" y2="1947.244" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>VM_SENSE (L2)</title></line>
+<line x1="1512.992" y1="1431.102" x2="1496.85" y2="1447.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>XCLK_FPC (L1)</title></line>
+<line x1="1496.85" y1="1447.244" x2="177.165" y2="1447.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>XCLK_FPC (L1)</title></line>
+<line x1="2185.039" y1="2720.472" x2="1590.945" y2="3314.566" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_OE_N (L16)</title></line>
+<line x1="1590.945" y1="3314.566" x2="1590.945" y2="3917.323" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_OE_N (L16)</title></line>
+<line x1="1350.394" y1="2188.976" x2="692.126" y2="2847.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D7 (L1)</title></line>
+<line x1="692.126" y1="2847.244" x2="177.165" y2="2847.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_D7 (L1)</title></line>
+<line x1="3422.835" y1="1428.346" x2="4704.724" y2="847.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>12V_MOTOR (L1)</title></line>
+<line x1="1307.087" y1="2280.512" x2="177.165" y2="3147.244" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>D4_1V8 (L16)</title></line>
+<line x1="1850.923" y1="2589.526" x2="1290.945" y2="3917.323" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MA_IP (L16)</title></line>
+<line x1="1606.299" y1="1744.094" x2="177.165" y2="1947.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>VSYNC_1V8 (L1)</title></line>
+<line x1="3314.961" y1="1456.693" x2="3824.41" y2="947.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>VBAT_SYS (L15)</title></line>
+<line x1="3824.41" y1="947.244" x2="4704.724" y2="947.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>VBAT_SYS (L15)</title></line>
+<line x1="1672.244" y1="1903.543" x2="177.165" y2="2047.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_RST (L1)</title></line>
+<line x1="1334.646" y1="2373.031" x2="360.433" y2="3347.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>D5_1V8 (L15)</title></line>
+<line x1="360.433" y1="3347.244" x2="177.165" y2="3347.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>D5_1V8 (L15)</title></line>
+<line x1="2837.598" y1="2471.456" x2="3290.945" y2="3917.323" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>ENC_RST_N (L1)</title></line>
+<line x1="1704.724" y1="1724.409" x2="1704.724" y2="1689.409" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>RST_1V8 (L1)</title></line>
+<line x1="1704.724" y1="1689.409" x2="177.165" y2="1689.409" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>RST_1V8 (L1)</title></line>
+<line x1="177.165" y1="1689.409" x2="177.165" y2="1747.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>RST_1V8 (L1)</title></line>
+<line x1="1724.409" y1="1511.811" x2="177.165" y2="1547.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_XCLK (L1)</title></line>
+<line x1="2519.685" y1="2787.401" x2="2519.685" y2="2846.063" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>5V_ACT (L2)</title></line>
+<line x1="2519.685" y1="2846.063" x2="3590.945" y2="3917.323" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>5V_ACT (L2)</title></line>
+<line x1="1732.284" y1="1964.567" x2="1725.984" y2="1965.354" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>SDA_1V8 (L16)</title></line>
+<line x1="1725.984" y1="1965.354" x2="1360.63" y2="1965.354" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>SDA_1V8 (L16)</title></line>
+<line x1="1360.63" y1="1965.354" x2="1335.433" y2="1940.157" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>SDA_1V8 (L16)</title></line>
+<line x1="1335.433" y1="1940.157" x2="944.882" y2="1940.157" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>SDA_1V8 (L16)</title></line>
+<line x1="944.882" y1="1940.157" x2="932.283" y2="1952.756" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>SDA_1V8 (L16)</title></line>
+<line x1="932.283" y1="1952.756" x2="365.354" y2="1952.756" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>SDA_1V8 (L16)</title></line>
+<line x1="365.354" y1="1952.756" x2="177.165" y2="2147.244" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>SDA_1V8 (L16)</title></line>
+<line x1="1771.654" y1="1744.094" x2="1668.504" y2="1847.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>HREF_1V8 (L15)</title></line>
+<line x1="1668.504" y1="1847.244" x2="177.165" y2="1847.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>HREF_1V8 (L15)</title></line>
+<line x1="1393.701" y1="2578.74" x2="177.165" y2="3647.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>CAM_2V8 (L15)</title></line>
+<line x1="1817.913" y1="1600.394" x2="177.165" y2="1647.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>SCL_1V8 (L1)</title></line>
+<line x1="1551.181" y1="2374.016" x2="177.165" y2="3447.244" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>PWDN_1V8 (L16)</title></line>
+<line x1="1795.276" y1="2448.819" x2="1275.59" y2="2448.819" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MA_CPH (L15)</title></line>
+<line x1="1275.59" y1="2448.819" x2="177.165" y2="3547.244" stroke="#fcc419" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MA_CPH (L15)</title></line>
+<line x1="2060.039" y1="2160.433" x2="2053.543" y2="2154.331" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_IN2 (L16)</title></line>
+<line x1="2053.543" y1="2154.331" x2="1788.976" y2="2154.331" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_IN2 (L16)</title></line>
+<line x1="1788.976" y1="2154.331" x2="1700.787" y2="2242.519" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_IN2 (L16)</title></line>
+<line x1="1700.787" y1="2242.519" x2="1675.591" y2="2242.519" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_IN2 (L16)</title></line>
+<line x1="1675.591" y1="2242.519" x2="1662.992" y2="2255.118" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_IN2 (L16)</title></line>
+<line x1="1662.992" y1="2255.118" x2="1335.433" y2="2255.118" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_IN2 (L16)</title></line>
+<line x1="1335.433" y1="2255.118" x2="1322.835" y2="2242.519" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_IN2 (L16)</title></line>
+<line x1="1322.835" y1="2242.519" x2="1133.858" y2="2242.519" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_IN2 (L16)</title></line>
+<line x1="1133.858" y1="2242.519" x2="1033.071" y2="2343.307" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_IN2 (L16)</title></line>
+<line x1="1033.071" y1="2343.307" x2="844.094" y2="2343.307" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_IN2 (L16)</title></line>
+<line x1="844.094" y1="2343.307" x2="831.496" y2="2355.905" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_IN2 (L16)</title></line>
+<line x1="831.496" y1="2355.905" x2="566.929" y2="2355.905" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_IN2 (L16)</title></line>
+<line x1="566.929" y1="2355.905" x2="177.165" y2="2747.244" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MOTOR_B_IN2 (L16)</title></line>
+<line x1="2051.28" y1="2223.356" x2="177.165" y2="2947.244" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB_IN1 (L2)</title></line>
+<line x1="2042.126" y1="2279.921" x2="2028.346" y2="2280.315" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB_IN2 (L1)</title></line>
+<line x1="2028.346" y1="2280.315" x2="2015.748" y2="2280.315" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB_IN2 (L1)</title></line>
+<line x1="2015.748" y1="2280.315" x2="1801.575" y2="2494.488" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB_IN2 (L1)</title></line>
+<line x1="1801.575" y1="2494.488" x2="1751.181" y2="2494.488" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB_IN2 (L1)</title></line>
+<line x1="1751.181" y1="2494.488" x2="1725.984" y2="2519.685" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB_IN2 (L1)</title></line>
+<line x1="1725.984" y1="2519.685" x2="1335.433" y2="2519.685" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB_IN2 (L1)</title></line>
+<line x1="1335.433" y1="2519.685" x2="1322.835" y2="2532.283" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB_IN2 (L1)</title></line>
+<line x1="1322.835" y1="2532.283" x2="1045.669" y2="2532.283" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB_IN2 (L1)</title></line>
+<line x1="1045.669" y1="2532.283" x2="705.512" y2="2872.441" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB_IN2 (L1)</title></line>
+<line x1="705.512" y1="2872.441" x2="680.315" y2="2872.441" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB_IN2 (L1)</title></line>
+<line x1="680.315" y1="2872.441" x2="667.717" y2="2885.039" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB_IN2 (L1)</title></line>
+<line x1="667.717" y1="2885.039" x2="340.157" y2="2885.039" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB_IN2 (L1)</title></line>
+<line x1="340.157" y1="2885.039" x2="177.165" y2="3047.244" stroke="#ff5555" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>MB_IN2 (L1)</title></line>
+<line x1="1092.482" y1="3425.197" x2="1234.646" y2="3565.354" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>WATER_5V_OUT (L2)</title></line>
+<line x1="1234.646" y1="3565.354" x2="1234.646" y2="3577.953" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>WATER_5V_OUT (L2)</title></line>
+<line x1="1234.646" y1="3577.953" x2="1360.63" y2="3703.937" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>WATER_5V_OUT (L2)</title></line>
+<line x1="1360.63" y1="3703.937" x2="1360.63" y2="3716.535" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>WATER_5V_OUT (L2)</title></line>
+<line x1="1360.63" y1="3716.535" x2="1423.622" y2="3779.527" stroke="#4dabf7" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>WATER_5V_OUT (L2)</title></line>
+<line x1="1423.622" y1="3779.527" x2="1537.008" y2="3892.913" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>WATER_5V_OUT (L16)</title></line>
+<line x1="1537.008" y1="3892.913" x2="1537.008" y2="3930.708" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>WATER_5V_OUT (L16)</title></line>
+<line x1="1537.008" y1="3930.708" x2="1574.803" y2="3968.504" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>WATER_5V_OUT (L16)</title></line>
+<line x1="1574.803" y1="3968.504" x2="3439.37" y2="3968.504" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>WATER_5V_OUT (L16)</title></line>
+<line x1="3439.37" y1="3968.504" x2="3490.945" y2="3917.323" stroke="#51cf66" stroke-width="5.906" stroke-linecap="round" opacity="0.9"><title>WATER_5V_OUT (L16)</title></line>
+          <g><circle cx="1423.622" cy="3779.527" r="11.811" fill="#e9ecef" stroke="#212529" stroke-width="2"/><circle cx="1423.622" cy="3779.527" r="5.906" fill="#0b0f17"/></g>
+          <g>
+            <rect x="958.945" y="3885.323" width="64" height="64" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="990.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.1 -> TP90 (WATER_SW_EN)</title>
+          </g>
+<g>
+            <circle cx="1090.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="1090.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.2 -> TP100 (MA1)</title>
+          </g>
+<g>
+            <circle cx="1190.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="1190.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.3 -> TP101 (MA2)</title>
+          </g>
+<g>
+            <circle cx="1290.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="1290.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.4 -> TP76 (MA_IP)</title>
+          </g>
+<g>
+            <circle cx="1390.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="1390.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.5 -> TP89 (MOTOR_A_IN1)</title>
+          </g>
+<g>
+            <circle cx="1490.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="1490.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.6 -> TP92 (MOTOR_B_IN1)</title>
+          </g>
+<g>
+            <circle cx="1590.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="1590.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.7 -> TP78 (CAM_OE_N)</title>
+          </g>
+<g>
+            <circle cx="1690.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="1690.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.8 -> TP79 (EN_CAM_AV)</title>
+          </g>
+<g>
+            <circle cx="1790.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="1790.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.9 -> TP102 (MB1)</title>
+          </g>
+<g>
+            <circle cx="1890.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="1890.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.10 -> TP93 (CAM_PWDN)</title>
+          </g>
+<g>
+            <circle cx="1990.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="1990.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.11 -> TP81 (EN_CAM_IO)</title>
+          </g>
+<g>
+            <circle cx="2090.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2090.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.12 -> TP85 (MB_IP)</title>
+          </g>
+<g>
+            <circle cx="2190.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2190.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.13 -> TP83 (MOTOR_A_IN2)</title>
+          </g>
+<g>
+            <circle cx="2290.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2290.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.14 -> TP103 (MB2)</title>
+          </g>
+<g>
+            <circle cx="2390.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2390.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.15 -> TP88 (TRACK_READY)</title>
+          </g>
+<g>
+            <circle cx="2490.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2490.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.16 -> TP87 (MOTOR_A_EN)</title>
+          </g>
+<g>
+            <circle cx="2590.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2590.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.17 -> TP84 (TRACK_CLR_N)</title>
+          </g>
+<g>
+            <circle cx="2690.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2690.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.18 -> TP97 (DRIVE_ARMED)</title>
+          </g>
+<g>
+            <circle cx="2790.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2790.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.19 -> TP82 (AUX_EN)</title>
+          </g>
+<g>
+            <circle cx="2890.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2890.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.20 -> TP99 (MOTOR_B_EN)</title>
+          </g>
+<g>
+            <circle cx="2990.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2990.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.21 -> TP104 (PWM_A_SAFE)</title>
+          </g>
+<g>
+            <circle cx="3090.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="3090.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.22 -> TP77 (BUBBLE_EN)</title>
+          </g>
+<g>
+            <circle cx="3190.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="3190.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.23 -> TP105 (PWM_B_SAFE)</title>
+          </g>
+<g>
+            <circle cx="3290.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="3290.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.24 -> TP73 (ENC_RST_N)</title>
+          </g>
+<g>
+            <circle cx="3390.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="3390.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.25 -> TP98 (ENC_VCC)</title>
+          </g>
+<g>
+            <circle cx="3490.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="3490.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.26 -> TP106 (WATER_5V_OUT)</title>
+          </g>
+<g>
+            <circle cx="3590.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="3590.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.27 -> TP80 (5V_ACT)</title>
+          </g>
+<g>
+            <circle cx="3690.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="3690.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.28 -> TP107 (AUX_5V_OUT)</title>
+          </g>
+<g>
+            <circle cx="3790.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="3790.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.29 -> TP96 (5V_CTRL)</title>
+          </g>
+<g>
+            <circle cx="3890.945" cy="3917.323" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="3890.945" cy="3917.323" r="19" fill="#0b0f17"/>
+            <title>J1.30 -> TP108 (BUBBLE_5V_OUT)</title>
+          </g>
+<g>
+            <rect x="1658.945" y="145.165" width="64" height="64" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="1690.945" cy="177.165" r="19" fill="#0b0f17"/>
+            <title>J2.1 -> TP21 (AMP_LRCK)</title>
+          </g>
+<g>
+            <circle cx="1790.945" cy="177.165" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="1790.945" cy="177.165" r="19" fill="#0b0f17"/>
+            <title>J2.2 -> TP11 (CAM_HREF)</title>
+          </g>
+<g>
+            <circle cx="1890.945" cy="177.165" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="1890.945" cy="177.165" r="19" fill="#0b0f17"/>
+            <title>J2.3 -> TP23 (CAM_1V8)</title>
+          </g>
+<g>
+            <circle cx="1990.945" cy="177.165" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="1990.945" cy="177.165" r="19" fill="#0b0f17"/>
+            <title>J2.4 -> TP1 (TALK)</title>
+          </g>
+<g>
+            <circle cx="2090.945" cy="177.165" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2090.945" cy="177.165" r="19" fill="#0b0f17"/>
+            <title>J2.5 -> TP2 (VOL_UP)</title>
+          </g>
+<g>
+            <circle cx="2190.945" cy="177.165" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2190.945" cy="177.165" r="19" fill="#0b0f17"/>
+            <title>J2.6 -> TP3 (VOL_DN)</title>
+          </g>
+<g>
+            <circle cx="2290.945" cy="177.165" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2290.945" cy="177.165" r="19" fill="#0b0f17"/>
+            <title>J2.7 -> TP34 (U4_FB)</title>
+          </g>
+<g>
+            <circle cx="2390.945" cy="177.165" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2390.945" cy="177.165" r="19" fill="#0b0f17"/>
+            <title>J2.8 -> TP15 (SPK_P)</title>
+          </g>
+<g>
+            <circle cx="2490.945" cy="177.165" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2490.945" cy="177.165" r="19" fill="#0b0f17"/>
+            <title>J2.9 -> TP16 (SPK_N)</title>
+          </g>
+<g>
+            <circle cx="2590.945" cy="177.165" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2590.945" cy="177.165" r="19" fill="#0b0f17"/>
+            <title>J2.10 -> TP4 (OLED_SCL)</title>
+          </g>
+<g>
+            <circle cx="2690.945" cy="177.165" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2690.945" cy="177.165" r="19" fill="#0b0f17"/>
+            <title>J2.11 -> TP5 (OLED_SDA)</title>
+          </g>
+<g>
+            <circle cx="2790.945" cy="177.165" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2790.945" cy="177.165" r="19" fill="#0b0f17"/>
+            <title>J2.12 -> TP6 (3V3_CTRL)</title>
+          </g>
+<g>
+            <circle cx="2890.945" cy="177.165" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2890.945" cy="177.165" r="19" fill="#0b0f17"/>
+            <title>J2.13 -> TP12 (MAIN_REQ)</title>
+          </g>
+<g>
+            <circle cx="2990.945" cy="177.165" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="2990.945" cy="177.165" r="19" fill="#0b0f17"/>
+            <title>J2.14 -> TP24 (PROTECTED)</title>
+          </g>
+<g>
+            <circle cx="3090.945" cy="177.165" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="3090.945" cy="177.165" r="19" fill="#0b0f17"/>
+            <title>J2.15 -> TP7 (US_TRIG)</title>
+          </g>
+<g>
+            <circle cx="3190.945" cy="177.165" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="3190.945" cy="177.165" r="19" fill="#0b0f17"/>
+            <title>J2.16 -> TP8 (US_ECHO)</title>
+          </g>
+<g>
+            <rect x="145.165" y="3715.244" width="64" height="64" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="3747.244" r="19" fill="#0b0f17"/>
+            <title>J3.1 -> TP86 (CHIP_EN)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="3647.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="3647.244" r="19" fill="#0b0f17"/>
+            <title>J3.2 -> TP75 (CAM_2V8)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="3547.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="3547.244" r="19" fill="#0b0f17"/>
+            <title>J3.3 -> TP72 (MA_CPH)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="3447.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="3447.244" r="19" fill="#0b0f17"/>
+            <title>J3.4 -> TP71 (PWDN_1V8)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="3347.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="3347.244" r="19" fill="#0b0f17"/>
+            <title>J3.5 -> TP70 (D5_1V8)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="3247.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="3247.244" r="19" fill="#0b0f17"/>
+            <title>J3.6 -> TP67 (BOOT_STOP_N)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="3147.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="3147.244" r="19" fill="#0b0f17"/>
+            <title>J3.7 -> TP66 (D4_1V8)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="3047.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="3047.244" r="19" fill="#0b0f17"/>
+            <title>J3.8 -> TP65 (MB_IN2)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="2947.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="2947.244" r="19" fill="#0b0f17"/>
+            <title>J3.9 -> TP63 (MB_IN1)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="2847.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="2847.244" r="19" fill="#0b0f17"/>
+            <title>J3.10 -> TP62 (CAM_D7)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="2747.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="2747.244" r="19" fill="#0b0f17"/>
+            <title>J3.11 -> TP61 (MOTOR_B_IN2)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="2647.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="2647.244" r="19" fill="#0b0f17"/>
+            <title>J3.12 -> TP60 (CAM_D6)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="2547.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="2547.244" r="19" fill="#0b0f17"/>
+            <title>J3.13 -> TP59 (D6_1V8)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="2447.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="2447.244" r="19" fill="#0b0f17"/>
+            <title>J3.14 -> TP58 (CAM_D2)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="2347.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="2347.244" r="19" fill="#0b0f17"/>
+            <title>J3.15 -> TP57 (CAM_D1)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="2247.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="2247.244" r="19" fill="#0b0f17"/>
+            <title>J3.16 -> TP56 (D3_1V8)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="2147.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="2147.244" r="19" fill="#0b0f17"/>
+            <title>J3.17 -> TP55 (SDA_1V8)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="2047.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="2047.244" r="19" fill="#0b0f17"/>
+            <title>J3.18 -> TP51 (CAM_RST)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="1947.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="1947.244" r="19" fill="#0b0f17"/>
+            <title>J3.19 -> TP44 (VSYNC_1V8)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="1847.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="1847.244" r="19" fill="#0b0f17"/>
+            <title>J3.20 -> TP45 (HREF_1V8)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="1747.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="1747.244" r="19" fill="#0b0f17"/>
+            <title>J3.21 -> TP43 (RST_1V8)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="1647.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="1647.244" r="19" fill="#0b0f17"/>
+            <title>J3.22 -> TP40 (SCL_1V8)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="1547.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="1547.244" r="19" fill="#0b0f17"/>
+            <title>J3.23 -> TP38 (CAM_XCLK)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="1447.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="1447.244" r="19" fill="#0b0f17"/>
+            <title>J3.24 -> TP33 (XCLK_FPC)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="1347.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="1347.244" r="19" fill="#0b0f17"/>
+            <title>J3.25 -> TP31 (IO20)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="1247.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="1247.244" r="19" fill="#0b0f17"/>
+            <title>J3.26 -> TP29 (PCLK_1V8)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="1147.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="1147.244" r="19" fill="#0b0f17"/>
+            <title>J3.27 -> TP28 (IO19)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="1047.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="1047.244" r="19" fill="#0b0f17"/>
+            <title>J3.28 -> TP22 (WATER_EN)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="947.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="947.244" r="19" fill="#0b0f17"/>
+            <title>J3.29 -> TP20 (CAM_D4)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="847.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="847.244" r="19" fill="#0b0f17"/>
+            <title>J3.30 -> TP19 (AMP_BCLK)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="747.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="747.244" r="19" fill="#0b0f17"/>
+            <title>J3.31 -> TP18 (USB_DP)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="647.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="647.244" r="19" fill="#0b0f17"/>
+            <title>J3.32 -> TP17 (AMP_DATA)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="547.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="547.244" r="19" fill="#0b0f17"/>
+            <title>J3.33 -> TP14 (MIC_DATA)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="447.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="447.244" r="19" fill="#0b0f17"/>
+            <title>J3.34 -> TP13 (USB_DN)</title>
+          </g>
+<g>
+            <circle cx="177.165" cy="347.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="177.165" cy="347.244" r="19" fill="#0b0f17"/>
+            <title>J3.35 -> TP10 (CC2)</title>
+          </g>
+<g>
+            <rect x="4672.724" y="3315.244" width="64" height="64" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="3347.244" r="19" fill="#0b0f17"/>
+            <title>J4.1 -> TP95 (ACT_CLR_N)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="3247.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="3247.244" r="19" fill="#0b0f17"/>
+            <title>J4.2 -> TP94 (RUN_SOURCE)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="3147.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="3147.244" r="19" fill="#0b0f17"/>
+            <title>J4.3 -> TP91 (BUBBLE_SW_EN)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="3047.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="3047.244" r="19" fill="#0b0f17"/>
+            <title>J4.4 -> TP74 (VM_GOOD)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="2947.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="2947.244" r="19" fill="#0b0f17"/>
+            <title>J4.5 -> TP69 (ARM_CLK)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="2847.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="2847.244" r="19" fill="#0b0f17"/>
+            <title>J4.6 -> TP68 (ACT_ARMED)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="2747.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="2747.244" r="19" fill="#0b0f17"/>
+            <title>J4.7 -> TP64 (T3_CH1)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="2647.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="2647.244" r="19" fill="#0b0f17"/>
+            <title>J4.8 -> TP53 (ACT_FEED)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="2547.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="2547.244" r="19" fill="#0b0f17"/>
+            <title>J4.9 -> TP52 (DRIVE_FUSED)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="2447.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="2447.244" r="19" fill="#0b0f17"/>
+            <title>J4.10 -> TP50 (T1_CH1)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="2347.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="2347.244" r="19" fill="#0b0f17"/>
+            <title>J4.11 -> TP49 (VM_GOOD_N)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="2247.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="2247.244" r="19" fill="#0b0f17"/>
+            <title>J4.12 -> TP48 (T1_CH2)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="2147.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="2147.244" r="19" fill="#0b0f17"/>
+            <title>J4.13 -> TP47 (ENC_A1)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="2047.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="2047.244" r="19" fill="#0b0f17"/>
+            <title>J4.14 -> TP46 (T3_CH2)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="1947.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="1947.244" r="19" fill="#0b0f17"/>
+            <title>J4.15 -> TP42 (VM_SENSE)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="1847.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="1847.244" r="19" fill="#0b0f17"/>
+            <title>J4.16 -> TP41 (ENC_A2)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="1747.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="1747.244" r="19" fill="#0b0f17"/>
+            <title>J4.17 -> TP39 (ACT_FUSED)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="1647.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="1647.244" r="19" fill="#0b0f17"/>
+            <title>J4.18 -> TP37 (ACT_GATE_SINK)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="1547.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="1547.244" r="19" fill="#0b0f17"/>
+            <title>J4.19 -> TP36 (ACT_GATE)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="1447.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="1447.244" r="19" fill="#0b0f17"/>
+            <title>J4.20 -> TP30 (ENC_B2)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="1347.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="1347.244" r="19" fill="#0b0f17"/>
+            <title>J4.21 -> TP26 (MAIN_SWITCH)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="1247.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="1247.244" r="19" fill="#0b0f17"/>
+            <title>J4.22 -> TP25 (ENC_B1)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="1147.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="1147.244" r="19" fill="#0b0f17"/>
+            <title>J4.23 -> TP27 (GND_SYS)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="1047.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="1047.244" r="19" fill="#0b0f17"/>
+            <title>J4.24 -> TP54 (VBAT_ACT)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="947.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="947.244" r="19" fill="#0b0f17"/>
+            <title>J4.25 -> TP35 (VBAT_SYS)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="847.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="847.244" r="19" fill="#0b0f17"/>
+            <title>J4.26 -> TP32 (12V_MOTOR)</title>
+          </g>
+<g>
+            <circle cx="4704.724" cy="747.244" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
+            <circle cx="4704.724" cy="747.244" r="19" fill="#0b0f17"/>
+            <title>J4.27 -> TP9 (PACK_4S)</title>
+          </g>
+          <g class="probe" data-ref="TP1" data-net="TALK">
+        <circle cx="2076.774" cy="669.291" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2076.774" cy="669.291" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2108.821" y="639.244" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP1</text>
+        <title>TP1 | TALK | Carrier (52.75, 87) mm</title>
+      </g>
+<g class="probe" data-ref="TP2" data-net="VOL_UP">
+        <circle cx="2175.194" cy="669.291" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2175.194" cy="669.291" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP2 | VOL_UP | Carrier (55.25, 87) mm</title>
+      </g>
+<g class="probe" data-ref="TP3" data-net="VOL_DN">
+        <circle cx="2273.624" cy="669.291" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2273.624" cy="669.291" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2305.671" y="715.338" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP3</text>
+        <title>TP3 | VOL_DN | Carrier (57.75, 87) mm</title>
+      </g>
+<g class="probe" data-ref="TP4" data-net="OLED_SCL">
+        <circle cx="2726.375" cy="708.661" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2726.375" cy="708.661" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP4 | OLED_SCL | Carrier (69.25, 86) mm</title>
+      </g>
+<g class="probe" data-ref="TP5" data-net="OLED_SDA">
+        <circle cx="2824.805" cy="708.661" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2824.805" cy="708.661" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2856.852" y="678.614" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP5</text>
+        <title>TP5 | OLED_SDA | Carrier (71.75, 86) mm</title>
+      </g>
+<g class="probe" data-ref="TP6" data-net="3V3_CTRL">
+        <circle cx="3159.447" cy="708.661" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3159.447" cy="708.661" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP6 | 3V3_CTRL | Carrier (80.25, 86) mm</title>
+      </g>
+<g class="probe" data-ref="TP7" data-net="US_TRIG">
+        <circle cx="3257.877" cy="708.661" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3257.877" cy="708.661" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="3289.924" y="754.708" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP7</text>
+        <title>TP7 | US_TRIG | Carrier (82.75, 86) mm</title>
+      </g>
+<g class="probe" data-ref="TP8" data-net="US_ECHO">
+        <circle cx="3356.297" cy="708.661" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3356.297" cy="708.661" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP8 | US_ECHO | Carrier (85.25, 86) mm</title>
+      </g>
+<g class="probe" data-ref="TP9" data-net="PACK_4S">
+        <circle cx="3975.598" cy="866.142" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3975.598" cy="866.142" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="4007.645" y="836.095" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP9</text>
+        <title>TP9 | PACK_4S | Carrier (100.98, 82) mm</title>
+      </g>
+<g class="probe" data-ref="TP10" data-net="CC2">
+        <circle cx="684.431" cy="959.138" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="684.431" cy="959.138" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP10 | CC2 | Carrier (17.385, 79.638) mm</title>
+      </g>
+<g class="probe" data-ref="TP11" data-net="CAM_HREF">
+        <circle cx="1594.488" cy="992.126" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1594.488" cy="992.126" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="1626.535" y="1038.173" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP11</text>
+        <title>TP11 | CAM_HREF | Carrier (40.5, 78.8) mm</title>
+      </g>
+<g class="probe" data-ref="TP12" data-net="MAIN_REQ">
+        <circle cx="3196.85" cy="1019.685" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3196.85" cy="1019.685" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP12 | MAIN_REQ | Carrier (81.2, 78.1) mm</title>
+      </g>
+<g class="probe" data-ref="TP13" data-net="USB_DN">
+        <circle cx="757.231" cy="1028.448" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="757.231" cy="1028.448" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="789.278" y="998.401" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP13</text>
+        <title>TP13 | USB_DN | Carrier (19.234, 77.877) mm</title>
+      </g>
+<g class="probe" data-ref="TP14" data-net="MIC_DATA">
+        <circle cx="921.26" cy="1039.37" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="921.26" cy="1039.37" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP14 | MIC_DATA | Carrier (23.4, 77.6) mm</title>
+      </g>
+<g class="probe" data-ref="TP15" data-net="SPK_P">
+        <circle cx="2509.805" cy="1062.992" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2509.805" cy="1062.992" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2541.852" y="1109.039" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP15</text>
+        <title>TP15 | SPK_P | Carrier (63.749, 77) mm</title>
+      </g>
+<g class="probe" data-ref="TP16" data-net="SPK_N">
+        <circle cx="2608.305" cy="1062.992" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2608.305" cy="1062.992" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP16 | SPK_N | Carrier (66.251, 77) mm</title>
+      </g>
+<g class="probe" data-ref="TP17" data-net="AMP_DATA">
+        <circle cx="852.741" cy="1067.258" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="852.741" cy="1067.258" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="884.788" y="1037.211" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP17</text>
+        <title>TP17 | AMP_DATA | Carrier (21.66, 76.892) mm</title>
+      </g>
+<g class="probe" data-ref="TP18" data-net="USB_DP">
+        <circle cx="757.231" cy="1102.358" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="757.231" cy="1102.358" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP18 | USB_DP | Carrier (19.234, 76) mm</title>
+      </g>
+<g class="probe" data-ref="TP19" data-net="AMP_BCLK">
+        <circle cx="873.271" cy="1136.888" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="873.271" cy="1136.888" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="905.318" y="1182.935" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP19</text>
+        <title>TP19 | AMP_BCLK | Carrier (22.181, 75.123) mm</title>
+      </g>
+<g class="probe" data-ref="TP20" data-net="CAM_D4">
+        <circle cx="1031.496" cy="1153.543" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1031.496" cy="1153.543" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP20 | CAM_D4 | Carrier (26.2, 74.7) mm</title>
+      </g>
+<g class="probe" data-ref="TP21" data-net="AMP_LRCK">
+        <circle cx="1555.531" cy="1179.718" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1555.531" cy="1179.718" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="1587.578" y="1149.671" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP21</text>
+        <title>TP21 | AMP_LRCK | Carrier (39.51, 74.035) mm</title>
+      </g>
+<g class="probe" data-ref="TP22" data-net="WATER_EN">
+        <circle cx="957.791" cy="1279.728" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="957.791" cy="1279.728" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP22 | WATER_EN | Carrier (24.328, 71.495) mm</title>
+      </g>
+<g class="probe" data-ref="TP23" data-net="CAM_1V8">
+        <circle cx="1789.37" cy="1312.992" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1789.37" cy="1312.992" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="1821.417" y="1359.039" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP23</text>
+        <title>TP23 | CAM_1V8 | Carrier (45.45, 70.65) mm</title>
+      </g>
+<g class="probe" data-ref="TP24" data-net="PROTECTED">
+        <circle cx="3244.095" cy="1322.834" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3244.095" cy="1322.834" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP24 | PROTECTED | Carrier (82.4, 70.4) mm</title>
+      </g>
+<g class="probe" data-ref="TP25" data-net="ENC_B1">
+        <circle cx="3933.071" cy="1342.519" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3933.071" cy="1342.519" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="3965.118" y="1312.472" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP25</text>
+        <title>TP25 | ENC_B1 | Carrier (99.9, 69.9) mm</title>
+      </g>
+<g class="probe" data-ref="TP26" data-net="MAIN_SWITCH">
+        <circle cx="4005.868" cy="1377.953" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="4005.868" cy="1377.953" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP26 | MAIN_SWITCH | Carrier (101.749, 69) mm</title>
+      </g>
+<g class="probe" data-ref="TP27" data-net="GND_SYS">
+        <circle cx="4104.368" cy="1377.953" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="4104.368" cy="1377.953" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="4136.415" y="1424" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP27</text>
+        <title>TP27 | GND_SYS | Carrier (104.251, 69) mm</title>
+      </g>
+<g class="probe" data-ref="TP28" data-net="IO19">
+        <circle cx="1098.161" cy="1379.728" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1098.161" cy="1379.728" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP28 | IO19 | Carrier (27.893, 68.955) mm</title>
+      </g>
+<g class="probe" data-ref="TP29" data-net="PCLK_1V8">
+        <circle cx="1388.78" cy="1386.811" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1388.78" cy="1386.811" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="1420.827" y="1356.764" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP29</text>
+        <title>TP29 | PCLK_1V8 | Carrier (35.275, 68.775) mm</title>
+      </g>
+<g class="probe" data-ref="TP30" data-net="ENC_B2">
+        <circle cx="3637.795" cy="1406.496" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3637.795" cy="1406.496" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP30 | ENC_B2 | Carrier (92.4, 68.275) mm</title>
+      </g>
+<g class="probe" data-ref="TP31" data-net="IO20">
+        <circle cx="957.321" cy="1413.508" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="957.321" cy="1413.508" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="989.368" y="1459.555" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP31</text>
+        <title>TP31 | IO20 | Carrier (24.316, 68.097) mm</title>
+      </g>
+<g class="probe" data-ref="TP32" data-net="12V_MOTOR">
+        <circle cx="3422.835" cy="1428.346" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3422.835" cy="1428.346" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP32 | 12V_MOTOR | Carrier (86.94, 67.72) mm</title>
+      </g>
+<g class="probe" data-ref="TP33" data-net="XCLK_FPC">
+        <circle cx="1512.992" cy="1431.102" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1512.992" cy="1431.102" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="1545.039" y="1401.055" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP33</text>
+        <title>TP33 | XCLK_FPC | Carrier (38.43, 67.65) mm</title>
+      </g>
+<g class="probe" data-ref="TP34" data-net="U4_FB">
+        <circle cx="2343.36" cy="1450.818" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2343.36" cy="1450.818" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP34 | U4_FB | Carrier (59.521, 67.149) mm</title>
+      </g>
+<g class="probe" data-ref="TP35" data-net="VBAT_SYS">
+        <circle cx="3314.961" cy="1456.693" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3314.961" cy="1456.693" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="3347.008" y="1502.74" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP35</text>
+        <title>TP35 | VBAT_SYS | Carrier (84.2, 67) mm</title>
+      </g>
+<g class="probe" data-ref="TP36" data-net="ACT_GATE">
+        <circle cx="3846.457" cy="1460.63" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3846.457" cy="1460.63" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP36 | ACT_GATE | Carrier (97.7, 66.9) mm</title>
+      </g>
+<g class="probe" data-ref="TP37" data-net="ACT_GATE_SINK">
+        <circle cx="3748.032" cy="1472.441" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3748.032" cy="1472.441" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="3780.079" y="1442.394" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP37</text>
+        <title>TP37 | ACT_GATE_SINK | Carrier (95.2, 66.6) mm</title>
+      </g>
+<g class="probe" data-ref="TP38" data-net="CAM_XCLK">
+        <circle cx="1724.409" cy="1511.811" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1724.409" cy="1511.811" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP38 | CAM_XCLK | Carrier (43.8, 65.6) mm</title>
+      </g>
+<g class="probe" data-ref="TP39" data-net="ACT_FUSED">
+        <circle cx="4011.811" cy="1566.929" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="4011.811" cy="1566.929" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="4043.858" y="1612.976" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP39</text>
+        <title>TP39 | ACT_FUSED | Carrier (101.9, 64.2) mm</title>
+      </g>
+<g class="probe" data-ref="TP40" data-net="SCL_1V8">
+        <circle cx="1817.913" cy="1600.394" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1817.913" cy="1600.394" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP40 | SCL_1V8 | Carrier (46.175, 63.35) mm</title>
+      </g>
+<g class="probe" data-ref="TP41" data-net="ENC_A2">
+        <circle cx="3636.811" cy="1642.716" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3636.811" cy="1642.716" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="3668.858" y="1612.669" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP41</text>
+        <title>TP41 | ENC_A2 | Carrier (92.375, 62.275) mm</title>
+      </g>
+<g class="probe" data-ref="TP42" data-net="VM_SENSE">
+        <circle cx="3398.032" cy="1676.378" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3398.032" cy="1676.378" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP42 | VM_SENSE | Carrier (86.31, 61.42) mm</title>
+      </g>
+<g class="probe" data-ref="TP43" data-net="RST_1V8">
+        <circle cx="1704.724" cy="1724.409" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1704.724" cy="1724.409" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="1736.771" y="1770.456" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP43</text>
+        <title>TP43 | RST_1V8 | Carrier (43.3, 60.2) mm</title>
+      </g>
+<g class="probe" data-ref="TP44" data-net="VSYNC_1V8">
+        <circle cx="1606.299" cy="1744.094" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1606.299" cy="1744.094" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP44 | VSYNC_1V8 | Carrier (40.8, 59.7) mm</title>
+      </g>
+<g class="probe" data-ref="TP45" data-net="HREF_1V8">
+        <circle cx="1771.654" cy="1744.094" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1771.654" cy="1744.094" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="1803.701" y="1714.047" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP45</text>
+        <title>TP45 | HREF_1V8 | Carrier (45, 59.7) mm</title>
+      </g>
+<g class="probe" data-ref="TP46" data-net="T3_CH2">
+        <circle cx="3541.535" cy="1749.016" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3541.535" cy="1749.016" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP46 | T3_CH2 | Carrier (89.955, 59.575) mm</title>
+      </g>
+<g class="probe" data-ref="TP47" data-net="ENC_A1">
+        <circle cx="3760.827" cy="1772.638" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3760.827" cy="1772.638" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="3792.874" y="1818.685" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP47</text>
+        <title>TP47 | ENC_A1 | Carrier (95.525, 58.975) mm</title>
+      </g>
+<g class="probe" data-ref="TP48" data-net="T1_CH2">
+        <circle cx="3716.535" cy="1811.023" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3716.535" cy="1811.023" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP48 | T1_CH2 | Carrier (94.4, 58) mm</title>
+      </g>
+<g class="probe" data-ref="TP49" data-net="VM_GOOD_N">
+        <circle cx="3492.121" cy="1811.027" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3492.121" cy="1811.027" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="3524.168" y="1780.98" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP49</text>
+        <title>TP49 | VM_GOOD_N | Carrier (88.7, 58) mm</title>
+      </g>
+<g class="probe" data-ref="TP50" data-net="T1_CH1">
+        <circle cx="3710.63" cy="1864.173" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3710.63" cy="1864.173" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP50 | T1_CH1 | Carrier (94.25, 56.65) mm</title>
+      </g>
+<g class="probe" data-ref="TP51" data-net="CAM_RST">
+        <circle cx="1672.244" cy="1903.543" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1672.244" cy="1903.543" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="1704.291" y="1949.59" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP51</text>
+        <title>TP51 | CAM_RST | Carrier (42.475, 55.65) mm</title>
+      </g>
+<g class="probe" data-ref="TP52" data-net="DRIVE_FUSED">
+        <circle cx="3551.181" cy="1909.449" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3551.181" cy="1909.449" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP52 | DRIVE_FUSED | Carrier (90.2, 55.5) mm</title>
+      </g>
+<g class="probe" data-ref="TP53" data-net="ACT_FEED">
+        <circle cx="3956.693" cy="1929.134" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3956.693" cy="1929.134" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="3988.74" y="1899.087" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP53</text>
+        <title>TP53 | ACT_FEED | Carrier (100.5, 55) mm</title>
+      </g>
+<g class="probe" data-ref="TP54" data-net="VBAT_ACT">
+        <circle cx="4153.543" cy="1929.134" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="4153.543" cy="1929.134" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP54 | VBAT_ACT | Carrier (105.5, 55) mm</title>
+      </g>
+<g class="probe" data-ref="TP55" data-net="SDA_1V8">
+        <circle cx="1732.284" cy="1964.567" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1732.284" cy="1964.567" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="1764.331" y="2010.614" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP55</text>
+        <title>TP55 | SDA_1V8 | Carrier (44, 54.1) mm</title>
+      </g>
+<g class="probe" data-ref="TP56" data-net="D3_1V8">
+        <circle cx="1244.095" cy="1980.315" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1244.095" cy="1980.315" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP56 | D3_1V8 | Carrier (31.6, 53.7) mm</title>
+      </g>
+<g class="probe" data-ref="TP57" data-net="CAM_D1">
+        <circle cx="1196.85" cy="2007.874" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1196.85" cy="2007.874" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="1228.897" y="1977.827" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP57</text>
+        <title>TP57 | CAM_D1 | Carrier (30.4, 53) mm</title>
+      </g>
+<g class="probe" data-ref="TP58" data-net="CAM_D2">
+        <circle cx="1298.228" cy="2024.606" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1298.228" cy="2024.606" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP58 | CAM_D2 | Carrier (32.975, 52.575) mm</title>
+      </g>
+<g class="probe" data-ref="TP59" data-net="D6_1V8">
+        <circle cx="1220.472" cy="2074.803" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1220.472" cy="2074.803" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="1252.519" y="2120.85" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP59</text>
+        <title>TP59 | D6_1V8 | Carrier (31, 51.3) mm</title>
+      </g>
+<g class="probe" data-ref="TP60" data-net="CAM_D6">
+        <circle cx="1350.394" cy="2090.551" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1350.394" cy="2090.551" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP60 | CAM_D6 | Carrier (34.3, 50.9) mm</title>
+      </g>
+<g class="probe" data-ref="TP61" data-net="MOTOR_B_IN2">
+        <circle cx="2060.039" cy="2160.433" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2060.039" cy="2160.433" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2092.086" y="2130.386" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP61</text>
+        <title>TP61 | MOTOR_B_IN2 | Carrier (52.325, 49.125) mm</title>
+      </g>
+<g class="probe" data-ref="TP62" data-net="CAM_D7">
+        <circle cx="1350.394" cy="2188.976" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1350.394" cy="2188.976" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP62 | CAM_D7 | Carrier (34.3, 48.4) mm</title>
+      </g>
+<g class="probe" data-ref="TP63" data-net="MB_IN1">
+        <circle cx="2051.28" cy="2223.356" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2051.28" cy="2223.356" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2083.327" y="2269.403" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP63</text>
+        <title>TP63 | MB_IN1 | Carrier (52.103, 47.527) mm</title>
+      </g>
+<g class="probe" data-ref="TP64" data-net="T3_CH1">
+        <circle cx="3751.969" cy="2228.346" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3751.969" cy="2228.346" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP64 | T3_CH1 | Carrier (95.3, 47.4) mm</title>
+      </g>
+<g class="probe" data-ref="TP65" data-net="MB_IN2">
+        <circle cx="2042.126" cy="2279.921" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2042.126" cy="2279.921" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2074.173" y="2249.874" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP65</text>
+        <title>TP65 | MB_IN2 | Carrier (51.87, 46.09) mm</title>
+      </g>
+<g class="probe" data-ref="TP66" data-net="D4_1V8">
+        <circle cx="1307.087" cy="2280.512" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1307.087" cy="2280.512" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP66 | D4_1V8 | Carrier (33.2, 46.075) mm</title>
+      </g>
+<g class="probe" data-ref="TP67" data-net="BOOT_STOP_N">
+        <circle cx="816.892" cy="2283.464" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="816.892" cy="2283.464" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="848.939" y="2329.511" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP67</text>
+        <title>TP67 | BOOT_STOP_N | Carrier (20.749, 46) mm</title>
+      </g>
+<g class="probe" data-ref="TP68" data-net="ACT_ARMED">
+        <circle cx="3911.283" cy="2342.517" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3911.283" cy="2342.517" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP68 | ACT_ARMED | Carrier (99.347, 44.5) mm</title>
+      </g>
+<g class="probe" data-ref="TP69" data-net="ARM_CLK">
+        <circle cx="4062.992" cy="2362.205" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="4062.992" cy="2362.205" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="4095.039" y="2332.158" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP69</text>
+        <title>TP69 | ARM_CLK | Carrier (103.2, 44) mm</title>
+      </g>
+<g class="probe" data-ref="TP70" data-net="D5_1V8">
+        <circle cx="1334.646" cy="2373.031" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1334.646" cy="2373.031" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP70 | D5_1V8 | Carrier (33.9, 43.725) mm</title>
+      </g>
+<g class="probe" data-ref="TP71" data-net="PWDN_1V8">
+        <circle cx="1551.181" cy="2374.016" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1551.181" cy="2374.016" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="1583.228" y="2420.063" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP71</text>
+        <title>TP71 | PWDN_1V8 | Carrier (39.4, 43.7) mm</title>
+      </g>
+<g class="probe" data-ref="TP72" data-net="MA_CPH">
+        <circle cx="1795.276" cy="2448.819" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1795.276" cy="2448.819" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP72 | MA_CPH | Carrier (45.6, 41.8) mm</title>
+      </g>
+<g class="probe" data-ref="TP73" data-net="ENC_RST_N">
+        <circle cx="2837.598" cy="2471.456" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2837.598" cy="2471.456" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2869.645" y="2441.409" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP73</text>
+        <title>TP73 | ENC_RST_N | Carrier (72.075, 41.225) mm</title>
+      </g>
+<g class="probe" data-ref="TP74" data-net="VM_GOOD">
+        <circle cx="3630.315" cy="2558.858" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3630.315" cy="2558.858" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP74 | VM_GOOD | Carrier (92.21, 39.005) mm</title>
+      </g>
+<g class="probe" data-ref="TP75" data-net="CAM_2V8">
+        <circle cx="1393.701" cy="2578.74" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1393.701" cy="2578.74" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="1425.748" y="2624.787" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP75</text>
+        <title>TP75 | CAM_2V8 | Carrier (35.4, 38.5) mm</title>
+      </g>
+<g class="probe" data-ref="TP76" data-net="MA_IP">
+        <circle cx="1850.923" cy="2589.526" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1850.923" cy="2589.526" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP76 | MA_IP | Carrier (47.013, 38.226) mm</title>
+      </g>
+<g class="probe" data-ref="TP77" data-net="BUBBLE_EN">
+        <circle cx="2648.88" cy="2716.538" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2648.88" cy="2716.538" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2680.927" y="2686.491" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP77</text>
+        <title>TP77 | BUBBLE_EN | Carrier (67.282, 35) mm</title>
+      </g>
+<g class="probe" data-ref="TP78" data-net="CAM_OE_N">
+        <circle cx="2185.039" cy="2720.472" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2185.039" cy="2720.472" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP78 | CAM_OE_N | Carrier (55.5, 34.9) mm</title>
+      </g>
+<g class="probe" data-ref="TP79" data-net="EN_CAM_AV">
+        <circle cx="2201.181" cy="2775.394" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2201.181" cy="2775.394" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2233.228" y="2821.441" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP79</text>
+        <title>TP79 | EN_CAM_AV | Carrier (55.91, 33.505) mm</title>
+      </g>
+<g class="probe" data-ref="TP80" data-net="5V_ACT">
+        <circle cx="2519.685" cy="2787.401" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2519.685" cy="2787.401" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP80 | 5V_ACT | Carrier (64, 33.2) mm</title>
+      </g>
+<g class="probe" data-ref="TP81" data-net="EN_CAM_IO">
+        <circle cx="2308.355" cy="2823.964" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2308.355" cy="2823.964" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2340.402" y="2793.917" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP81</text>
+        <title>TP81 | EN_CAM_IO | Carrier (58.632, 32.271) mm</title>
+      </g>
+<g class="probe" data-ref="TP82" data-net="AUX_EN">
+        <circle cx="2555.118" cy="2830.708" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2555.118" cy="2830.708" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP82 | AUX_EN | Carrier (64.9, 32.1) mm</title>
+      </g>
+<g class="probe" data-ref="TP83" data-net="MOTOR_A_IN2">
+        <circle cx="2396.654" cy="2842.519" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2396.654" cy="2842.519" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2428.701" y="2888.566" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP83</text>
+        <title>TP83 | MOTOR_A_IN2 | Carrier (60.875, 31.8) mm</title>
+      </g>
+<g class="probe" data-ref="TP84" data-net="TRACK_CLR_N">
+        <circle cx="2491.339" cy="2857.677" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2491.339" cy="2857.677" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP84 | TRACK_CLR_N | Carrier (63.28, 31.415) mm</title>
+      </g>
+<g class="probe" data-ref="TP85" data-net="MB_IP">
+        <circle cx="2380.906" cy="2905.315" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2380.906" cy="2905.315" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2412.953" y="2875.268" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP85</text>
+        <title>TP85 | MB_IP | Carrier (60.475, 30.205) mm</title>
+      </g>
+<g class="probe" data-ref="TP86" data-net="CHIP_EN">
+        <circle cx="690.908" cy="2933.071" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="690.908" cy="2933.071" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP86 | CHIP_EN | Carrier (17.549, 29.5) mm</title>
+      </g>
+<g class="probe" data-ref="TP87" data-net="MOTOR_A_EN">
+        <circle cx="2491.339" cy="2952.362" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2491.339" cy="2952.362" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2523.386" y="2998.409" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP87</text>
+        <title>TP87 | MOTOR_A_EN | Carrier (63.28, 29.01) mm</title>
+      </g>
+<g class="probe" data-ref="TP88" data-net="TRACK_READY">
+        <circle cx="2489.173" cy="3037.401" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2489.173" cy="3037.401" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP88 | TRACK_READY | Carrier (63.225, 26.85) mm</title>
+      </g>
+<g class="probe" data-ref="TP89" data-net="MOTOR_A_IN1">
+        <circle cx="2022.641" cy="3040.257" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2022.641" cy="3040.257" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2054.688" y="3010.21" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP89</text>
+        <title>TP89 | MOTOR_A_IN1 | Carrier (51.375, 26.777) mm</title>
+      </g>
+<g class="probe" data-ref="TP90" data-net="WATER_SW_EN">
+        <circle cx="1248.032" cy="3074.803" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1248.032" cy="3074.803" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP90 | WATER_SW_EN | Carrier (31.7, 25.9) mm</title>
+      </g>
+<g class="probe" data-ref="TP91" data-net="BUBBLE_SW_EN">
+        <circle cx="3688.976" cy="3074.803" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3688.976" cy="3074.803" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="3721.023" y="3120.85" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP91</text>
+        <title>TP91 | BUBBLE_SW_EN | Carrier (93.7, 25.9) mm</title>
+      </g>
+<g class="probe" data-ref="TP92" data-net="MOTOR_B_IN1">
+        <circle cx="2092.52" cy="3111.22" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2092.52" cy="3111.22" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP92 | MOTOR_B_IN1 | Carrier (53.15, 24.975) mm</title>
+      </g>
+<g class="probe" data-ref="TP93" data-net="CAM_PWDN">
+        <circle cx="2287.795" cy="3217.126" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2287.795" cy="3217.126" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2319.842" y="3187.079" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP93</text>
+        <title>TP93 | CAM_PWDN | Carrier (58.11, 22.285) mm</title>
+      </g>
+<g class="probe" data-ref="TP94" data-net="RUN_SOURCE">
+        <circle cx="4005.868" cy="3228.346" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="4005.868" cy="3228.346" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP94 | RUN_SOURCE | Carrier (101.749, 22) mm</title>
+      </g>
+<g class="probe" data-ref="TP95" data-net="ACT_CLR_N">
+        <circle cx="4104.368" cy="3228.346" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="4104.368" cy="3228.346" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="4136.415" y="3274.393" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP95</text>
+        <title>TP95 | ACT_CLR_N | Carrier (104.251, 22) mm</title>
+      </g>
+<g class="probe" data-ref="TP96" data-net="5V_CTRL">
+        <circle cx="3326.772" cy="3228.346" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3326.772" cy="3228.346" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP96 | 5V_CTRL | Carrier (84.5, 22) mm</title>
+      </g>
+<g class="probe" data-ref="TP97" data-net="DRIVE_ARMED">
+        <circle cx="2494.095" cy="3313.386" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2494.095" cy="3313.386" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2526.142" y="3283.339" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP97</text>
+        <title>TP97 | DRIVE_ARMED | Carrier (63.35, 19.84) mm</title>
+      </g>
+<g class="probe" data-ref="TP98" data-net="ENC_VCC">
+        <circle cx="3326.772" cy="3326.776" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3326.772" cy="3326.776" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP98 | ENC_VCC | Carrier (84.5, 19.5) mm</title>
+      </g>
+<g class="probe" data-ref="TP99" data-net="MOTOR_B_EN">
+        <circle cx="2598.819" cy="3327.165" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2598.819" cy="3327.165" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2630.866" y="3373.212" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP99</text>
+        <title>TP99 | MOTOR_B_EN | Carrier (66.01, 19.49) mm</title>
+      </g>
+<g class="probe" data-ref="TP100" data-net="MA1">
+        <circle cx="1633.859" cy="3346.456" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1633.859" cy="3346.456" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP100 | MA1 | Carrier (41.5, 19) mm</title>
+      </g>
+<g class="probe" data-ref="TP101" data-net="MA2">
+        <circle cx="1830.709" cy="3346.456" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1830.709" cy="3346.456" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="1862.756" y="3316.409" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP101</text>
+        <title>TP101 | MA2 | Carrier (46.5, 19) mm</title>
+      </g>
+<g class="probe" data-ref="TP102" data-net="MB1">
+        <circle cx="2224.41" cy="3346.456" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2224.41" cy="3346.456" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP102 | MB1 | Carrier (56.5, 19) mm</title>
+      </g>
+<g class="probe" data-ref="TP103" data-net="MB2">
+        <circle cx="2421.26" cy="3346.456" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2421.26" cy="3346.456" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2453.307" y="3392.503" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP103</text>
+        <title>TP103 | MB2 | Carrier (61.5, 19) mm</title>
+      </g>
+<g class="probe" data-ref="TP104" data-net="PWM_A_SAFE">
+        <circle cx="2612.201" cy="3377.957" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2612.201" cy="3377.957" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP104 | PWM_A_SAFE | Carrier (66.35, 18.2) mm</title>
+      </g>
+<g class="probe" data-ref="TP105" data-net="PWM_B_SAFE">
+        <circle cx="2684.444" cy="3421.027" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2684.444" cy="3421.027" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2716.491" y="3390.98" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP105</text>
+        <title>TP105 | PWM_B_SAFE | Carrier (68.185, 17.106) mm</title>
+      </g>
+<g class="probe" data-ref="TP106" data-net="WATER_5V_OUT">
+        <circle cx="1092.482" cy="3425.197" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="1092.482" cy="3425.197" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP106 | WATER_5V_OUT | Carrier (27.749, 17) mm</title>
+      </g>
+<g class="probe" data-ref="TP107" data-net="AUX_5V_OUT">
+        <circle cx="2903.506" cy="3425.197" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="2903.506" cy="3425.197" r="16.929" fill="#0b0f17"/>
+        <text class="probe-label" x="2935.553" y="3471.244" text-anchor="start" font-size="24" fill="#ffe066" font-family="monospace">TP107</text>
+        <title>TP107 | AUX_5V_OUT | Carrier (73.749, 17) mm</title>
+      </g>
+<g class="probe" data-ref="TP108" data-net="BUBBLE_5V_OUT">
+        <circle cx="3533.427" cy="3425.197" r="22.047" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="3533.427" cy="3425.197" r="16.929" fill="#0b0f17"/>
+        
+        <title>TP108 | BUBBLE_5V_OUT | Carrier (89.749, 17) mm</title>
+      </g>
+          <g><circle cx="177.165" cy="3917.323" r="108.268" fill="none" stroke="#adb5bd" stroke-width="5" stroke-dasharray="14 8"/><circle cx="177.165" cy="3917.323" r="62.992" fill="#0b0f17" stroke="#f8f9fa" stroke-width="4"/><text x="252.165" y="3929.323" font-size="34" fill="#ced4da" font-family="monospace">MH1</text></g>
+<g><circle cx="4704.724" cy="3917.323" r="108.268" fill="none" stroke="#adb5bd" stroke-width="5" stroke-dasharray="14 8"/><circle cx="4704.724" cy="3917.323" r="62.992" fill="#0b0f17" stroke="#f8f9fa" stroke-width="4"/><text x="4779.724" y="3929.323" font-size="34" fill="#ced4da" font-family="monospace">MH2</text></g>
+<g><circle cx="4704.724" cy="177.165" r="108.268" fill="none" stroke="#adb5bd" stroke-width="5" stroke-dasharray="14 8"/><circle cx="4704.724" cy="177.165" r="62.992" fill="#0b0f17" stroke="#f8f9fa" stroke-width="4"/><text x="4779.724" y="189.165" font-size="34" fill="#ced4da" font-family="monospace">MH3</text></g>
+<g><circle cx="177.165" cy="177.165" r="108.268" fill="none" stroke="#adb5bd" stroke-width="5" stroke-dasharray="14 8"/><circle cx="177.165" cy="177.165" r="62.992" fill="#0b0f17" stroke="#f8f9fa" stroke-width="4"/><text x="252.165" y="189.165" font-size="34" fill="#ced4da" font-family="monospace">MH4</text></g>
+        </g>
+        <g id="layer-guide">
+          
+    <rect x="0" y="0" width="4881.89" height="4094.488" fill="rgba(46, 204, 113, 0.08)" stroke="#2ecc71" stroke-width="10" stroke-dasharray="28 14"/>
+    <polygon points="4267.716,3629.921 4283.671,3648.854 4306.5,3658.437 4331.188,3656.565 4352.31,3643.649 4365.227,3622.526 4367.099,3597.838 4357.516,3575.009 4338.583,3559.055 4338.583,535.433 4357.516,519.479 4367.099,496.65 4365.227,471.962 4352.31,450.839 4331.188,437.923 4306.5,436.05 4283.671,445.634 4267.716,464.567 1795.276,464.567 1779.321,445.634 1756.492,436.05 1731.804,437.923 1710.682,450.839 1697.765,471.962 1695.893,496.65 1705.476,519.479 1724.409,535.433 1724.409,728.346 614.173,728.346 598.219,709.413 575.39,699.83 550.702,701.702 529.579,714.618 516.663,735.741 514.791,760.429 524.374,783.258 543.307,799.212 543.307,3559.055 524.374,3575.009 514.791,3597.838 516.663,3622.526 529.579,3643.649 550.702,3656.565 575.39,3658.437 598.219,3648.854 614.173,3629.921" fill="rgba(11, 15, 23, 0.48)" stroke="#20c997" stroke-width="8"><title>FR4 CNC Cutout (TRUE_POLYGON, +0.2mm slip, 5x Ø2.0mm dogbones, min throat 2.546mm)</title></polygon>
+  
+        </g>
+        <g id="layer-dut">
+          <polygon points="551.181,3622.047 551.181,736.22 1732.283,736.22 1732.283,472.441 4330.709,472.441 4330.709,3622.047 551.181,3622.047" fill="none" stroke="#38d9a9" stroke-width="8" stroke-dasharray="20 10"/>
+          <rect x="840.55" y="1435.039" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C1 (C0603)</title></rect>
+<rect x="659.448" y="1143.701" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C2 (C0603)</title></rect>
+<rect x="976.181" y="1425" width="331.102" height="252.362" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C3 (C0805)</title></rect>
+<rect x="1809.054" y="986.22" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C4 (C0603)</title></rect>
+<rect x="1921.063" y="1094.291" width="331.102" height="252.362" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C5 (C0805)</title></rect>
+<rect x="777.558" y="1576.771" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C6 (C0603)</title></rect>
+<rect x="872.046" y="2968.504" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C38 (C0603)</title></rect>
+<rect x="3312.991" y="2968.504" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C40 (C0603)</title></rect>
+<rect x="838.386" y="2848.228" width="331.102" height="252.362" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C39 (C0805)</title></rect>
+<rect x="2683.07" y="2968.504" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C42 (C0603)</title></rect>
+<rect x="2649.409" y="2848.228" width="331.102" height="252.362" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C43 (C0805)</title></rect>
+<rect x="2905.315" y="3043.11" width="331.102" height="252.362" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C41 (C0805)</title></rect>
+<rect x="883.857" y="1986.22" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C46 (C0603)</title></rect>
+<rect x="600.393" y="1986.22" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C47 (C0603)</title></rect>
+<rect x="974.408" y="1639.764" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C48 (C0603)</title></rect>
+<rect x="1257.873" y="1639.764" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C49 (C0603)</title></rect>
+<rect x="958.66" y="2108.268" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C50 (C0603)</title></rect>
+<rect x="958.66" y="1714.567" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C51 (C0603)</title></rect>
+<rect x="1352.361" y="1832.677" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C52 (C0603)</title></rect>
+<rect x="1352.361" y="1438.976" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C53 (C0603)</title></rect>
+<rect x="1785.432" y="2608.268" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C54 (C0603)</title></rect>
+<rect x="1840.55" y="1187.008" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C55 (C0603)</title></rect>
+<rect x="1572.834" y="1061.023" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C56 (C0603)</title></rect>
+<rect x="1175.196" y="2757.874" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C57 (C0603)</title></rect>
+<rect x="879.92" y="2580.708" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C58 (C0603)</title></rect>
+<rect x="1352.361" y="2580.708" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C59 (C0603)</title></rect>
+<rect x="2206.693" y="1155.511" width="232.283" height="287.403" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C60 (C0603)</title></rect>
+<rect x="2442.913" y="1155.511" width="232.283" height="287.403" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C61 (C0603)</title></rect>
+<rect x="2907.479" y="2698.819" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C62 (C0603)</title></rect>
+<rect x="3498.031" y="2698.819" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C63 (C0603)</title></rect>
+<rect x="3399.605" y="3072.834" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C64 (C0603)</title></rect>
+<rect x="3340.55" y="2108.268" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C65 (C0603)</title></rect>
+<rect x="2769.684" y="3072.834" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C66 (C0603)</title></rect>
+<rect x="1863.622" y="1340.292" width="264.881" height="390.281" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C7 (C1206)</title></rect>
+<rect x="1903.542" y="1265.748" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C8 (C0603)</title></rect>
+<rect x="1998.031" y="1340.551" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C9 (C0603)</title></rect>
+<rect x="2600.135" y="1363.622" width="390.281" height="264.881" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C10 (C1206)</title></rect>
+<rect x="2395.41" y="1591.969" width="390.281" height="264.881" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C11 (C1206)</title></rect>
+<rect x="1785.432" y="1852.362" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C24 (C0603)</title></rect>
+<rect x="1796.559" y="1698.819" width="422.629" height="303.149" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C25 (C1210)</title></rect>
+<rect x="3753.936" y="2364.173" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C44 (C0603)</title></rect>
+<rect x="3950.786" y="2836.614" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C45 (C0603)</title></rect>
+<rect x="2994.094" y="1549.211" width="232.283" height="287.403" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C67 (C0603)</title></rect>
+<rect x="2662.701" y="1836.614" width="422.629" height="303.149" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C68 (C1210)</title></rect>
+<rect x="2525.591" y="1914.669" width="303.149" height="422.629" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C69 (C1210)</title></rect>
+<rect x="2919.291" y="1914.669" width="303.149" height="422.629" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C70 (C1210)</title></rect>
+<rect x="2639.764" y="1982.282" width="232.283" height="287.403" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C71 (C0603)</title></rect>
+<rect x="2730.314" y="2127.953" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C72 (C0603)</title></rect>
+<rect x="2730.314" y="2108.268" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C73 (C0603)</title></rect>
+<rect x="2662.701" y="1698.819" width="422.629" height="303.149" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C74 (C1210)</title></rect>
+<rect x="2545.276" y="1678.449" width="303.149" height="422.629" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C75 (C1210)</title></rect>
+<rect x="2662.701" y="1561.024" width="422.629" height="303.149" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C76 (C1210)</title></rect>
+<rect x="2190.945" y="1639.079" width="303.149" height="422.629" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C80 (C1210)</title></rect>
+<rect x="2328.055" y="1482.283" width="422.629" height="303.149" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C81 (C1210)</title></rect>
+<rect x="2288.685" y="1915.354" width="422.629" height="303.149" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C82 (C1210)</title></rect>
+<rect x="2305.118" y="1706.692" width="232.283" height="287.403" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C83 (C0603)</title></rect>
+<rect x="2541.339" y="1706.692" width="232.283" height="287.403" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C84 (C0603)</title></rect>
+<rect x="2395.668" y="1635.827" width="287.403" height="232.283" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C85 (C0603)</title></rect>
+<rect x="2387.795" y="2032.78" width="303.149" height="422.629" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C86 (C1210)</title></rect>
+<rect x="2250" y="2032.78" width="303.149" height="422.629" fill="rgba(255, 107, 107, 0.14)" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="12 8"><title>IPC-9704 MLCC keepout: C87 (C1210)</title></rect>
+        </g>
+        <g id="layer-mech">
+          <g><circle cx="748.031" cy="3425.197" r="59.055" fill="rgba(116, 192, 252, 0.35)" stroke="#74c0fc" stroke-width="6"/><text x="817.0859999999999" y="3437.197" font-size="34" fill="#74c0fc" font-family="monospace">SP1</text><title>SP1: IPC-9704 anti-bow support post (total force 8.10 kgf)</title></g>
+<g><circle cx="4173.228" cy="649.606" r="59.055" fill="rgba(116, 192, 252, 0.35)" stroke="#74c0fc" stroke-width="6"/><text x="4242.283" y="661.606" font-size="34" fill="#74c0fc" font-family="monospace">SP2</text><title>SP2: IPC-9704 anti-bow support post (total force 8.10 kgf)</title></g>
+<g><circle cx="1633.858" cy="2125.984" r="59.055" fill="rgba(116, 192, 252, 0.35)" stroke="#74c0fc" stroke-width="6"/><text x="1702.913" y="2137.984" font-size="34" fill="#74c0fc" font-family="monospace">SP3</text><title>SP3: IPC-9704 anti-bow support post (total force 8.10 kgf)</title></g>
+<g><circle cx="1397.638" cy="3307.086" r="59.055" fill="rgba(116, 192, 252, 0.35)" stroke="#74c0fc" stroke-width="6"/><text x="1466.693" y="3319.086" font-size="34" fill="#74c0fc" font-family="monospace">SP4</text><title>SP4: IPC-9704 anti-bow support post (total force 8.10 kgf)</title></g>
+          
+    <line x1="2440.945" y1="2047.244" x2="2416.504" y2="2047.343" stroke="#ff922b" stroke-width="10" stroke-dasharray="18 10"/>
+    <circle cx="2440.945" cy="2047.244" r="26" fill="none" stroke="#ffffff" stroke-width="6"><title>DUT Board Center</title></circle>
+    <circle cx="2416.504" cy="2047.343" r="24" fill="#ff922b" stroke="#fff" stroke-width="5"><title>Probe Force Centroid (8.1 kgf, drift 0.621 mm)</title></circle>
+  
+        </g>
+      </svg>
+    </div>
+  </div>
+  <div class="sidebar">
+    <div class="cards">
+      <div class="card"><div class="k">CAD Mirror Residual</div><div class="v">0.000 mm</div></div>
+      <div class="card"><div class="k">Carrier Size</div><div class="v">124×104 mm</div></div>
+      <div class="card"><div class="k">Probes / Coverage</div><div class="v">108/158 (68.354%)</div></div>
+      <div class="card"><div class="k">Spring Force / Drift</div><div class="v">8.1 kgf / 0.497%</div></div>
+      <div class="card"><div class="k">Routed / Unrouted</div><div class="v">108 / 0</div></div>
+      <div class="card"><div class="k">Dual-Gate Verify</div><div class="v"><span class="pill ok">PASS (0 ERR)</span></div></div>
+    </div>
+    <div style="margin-bottom:10px; color:#94a3b8; line-height:1.5;">
+      <b>Probed Side:</b> bottom · <b>IPC Stackup:</b> ±0.25 mm<br/>
+      <b>DUT POURED SHA-256:</b> <code>6ff56167dd121b71</code> (Locked)<br/>
+      <b>JLCPCB ≤100×100mm:</b> NO (standard tier)
+    </div>
+    <h3 style="margin:8px 0 4px; font-size:13px;">Probe Registration Table (108)</h3>
+    <table>
+      <colgroup><col style="width:46px"/><col style="width:142px"/><col style="width:52px"/><col style="width:98px"/><col style="width:72px"/></colgroup>
+      <thead><tr><th>Ref</th><th>Net</th><th>Cat</th><th>Carrier (mm)</th><th>Route</th></tr></thead>
+      <tbody><tr>
+        <td><b>TP1</b></td>
+        <td class="net-cell" title="TALK"><code>TALK</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">52.8, 87.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP2</b></td>
+        <td class="net-cell" title="VOL_UP"><code>VOL_UP</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">55.2, 87.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP3</b></td>
+        <td class="net-cell" title="VOL_DN"><code>VOL_DN</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">57.8, 87.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP4</b></td>
+        <td class="net-cell" title="OLED_SCL"><code>OLED_SCL</code></td>
+        <td>I2C_SPI</td>
+        <td class="coord-cell">69.2, 86.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP5</b></td>
+        <td class="net-cell" title="OLED_SDA"><code>OLED_SDA</code></td>
+        <td>I2C_SPI</td>
+        <td class="coord-cell">71.8, 86.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP6</b></td>
+        <td class="net-cell" title="3V3_CTRL"><code>3V3_CTRL</code></td>
+        <td>PWR</td>
+        <td class="coord-cell">80.2, 86.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP7</b></td>
+        <td class="net-cell" title="US_TRIG"><code>US_TRIG</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">82.8, 86.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP8</b></td>
+        <td class="net-cell" title="US_ECHO"><code>US_ECHO</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">85.2, 86.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP9</b></td>
+        <td class="net-cell" title="PACK_4S"><code>PACK_4S</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">101.0, 82.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP10</b></td>
+        <td class="net-cell" title="CC2"><code>CC2</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">17.4, 79.6</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP11</b></td>
+        <td class="net-cell" title="CAM_HREF"><code>CAM_HREF</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">40.5, 78.8</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP12</b></td>
+        <td class="net-cell" title="MAIN_REQ"><code>MAIN_REQ</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">81.2, 78.1</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP13</b></td>
+        <td class="net-cell" title="USB_DN"><code>USB_DN</code></td>
+        <td>USB</td>
+        <td class="coord-cell">19.2, 77.9</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP14</b></td>
+        <td class="net-cell" title="MIC_DATA"><code>MIC_DATA</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">23.4, 77.6</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP15</b></td>
+        <td class="net-cell" title="SPK_P"><code>SPK_P</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">63.7, 77.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP16</b></td>
+        <td class="net-cell" title="SPK_N"><code>SPK_N</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">66.3, 77.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP17</b></td>
+        <td class="net-cell" title="AMP_DATA"><code>AMP_DATA</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">21.7, 76.9</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP18</b></td>
+        <td class="net-cell" title="USB_DP"><code>USB_DP</code></td>
+        <td>USB</td>
+        <td class="coord-cell">19.2, 76.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP19</b></td>
+        <td class="net-cell" title="AMP_BCLK"><code>AMP_BCLK</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">22.2, 75.1</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP20</b></td>
+        <td class="net-cell" title="CAM_D4"><code>CAM_D4</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">26.2, 74.7</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP21</b></td>
+        <td class="net-cell" title="AMP_LRCK"><code>AMP_LRCK</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">39.5, 74.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP22</b></td>
+        <td class="net-cell" title="WATER_EN"><code>WATER_EN</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">24.3, 71.5</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP23</b></td>
+        <td class="net-cell" title="CAM_1V8"><code>CAM_1V8</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">45.4, 70.6</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP24</b></td>
+        <td class="net-cell" title="PROTECTED"><code>PROTECTED</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">82.4, 70.4</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP25</b></td>
+        <td class="net-cell" title="ENC_B1"><code>ENC_B1</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">99.9, 69.9</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP26</b></td>
+        <td class="net-cell" title="MAIN_SWITCH"><code>MAIN_SWITCH</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">101.7, 69.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP27</b></td>
+        <td class="net-cell" title="GND_SYS"><code>GND_SYS</code></td>
+        <td>GND</td>
+        <td class="coord-cell">104.3, 69.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP28</b></td>
+        <td class="net-cell" title="IO19"><code>IO19</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">27.9, 69.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP29</b></td>
+        <td class="net-cell" title="PCLK_1V8"><code>PCLK_1V8</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">35.3, 68.8</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP30</b></td>
+        <td class="net-cell" title="ENC_B2"><code>ENC_B2</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">92.4, 68.3</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP31</b></td>
+        <td class="net-cell" title="IO20"><code>IO20</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">24.3, 68.1</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP32</b></td>
+        <td class="net-cell" title="12V_MOTOR"><code>12V_MOTOR</code></td>
+        <td>PWR</td>
+        <td class="coord-cell">86.9, 67.7</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP33</b></td>
+        <td class="net-cell" title="XCLK_FPC"><code>XCLK_FPC</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">38.4, 67.7</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP34</b></td>
+        <td class="net-cell" title="U4_FB"><code>U4_FB</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">59.5, 67.1</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP35</b></td>
+        <td class="net-cell" title="VBAT_SYS"><code>VBAT_SYS</code></td>
+        <td>PWR</td>
+        <td class="coord-cell">84.2, 67.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP36</b></td>
+        <td class="net-cell" title="ACT_GATE"><code>ACT_GATE</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">97.7, 66.9</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP37</b></td>
+        <td class="net-cell" title="ACT_GATE_SINK"><code>ACT_GATE_SINK</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">95.2, 66.6</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP38</b></td>
+        <td class="net-cell" title="CAM_XCLK"><code>CAM_XCLK</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">43.8, 65.6</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP39</b></td>
+        <td class="net-cell" title="ACT_FUSED"><code>ACT_FUSED</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">101.9, 64.2</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP40</b></td>
+        <td class="net-cell" title="SCL_1V8"><code>SCL_1V8</code></td>
+        <td>I2C_SPI</td>
+        <td class="coord-cell">46.2, 63.3</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP41</b></td>
+        <td class="net-cell" title="ENC_A2"><code>ENC_A2</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">92.4, 62.3</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP42</b></td>
+        <td class="net-cell" title="VM_SENSE"><code>VM_SENSE</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">86.3, 61.4</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP43</b></td>
+        <td class="net-cell" title="RST_1V8"><code>RST_1V8</code></td>
+        <td>RST</td>
+        <td class="coord-cell">43.3, 60.2</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP44</b></td>
+        <td class="net-cell" title="VSYNC_1V8"><code>VSYNC_1V8</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">40.8, 59.7</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP45</b></td>
+        <td class="net-cell" title="HREF_1V8"><code>HREF_1V8</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">45.0, 59.7</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP46</b></td>
+        <td class="net-cell" title="T3_CH2"><code>T3_CH2</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">90.0, 59.6</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP47</b></td>
+        <td class="net-cell" title="ENC_A1"><code>ENC_A1</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">95.5, 59.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP48</b></td>
+        <td class="net-cell" title="T1_CH2"><code>T1_CH2</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">94.4, 58.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP49</b></td>
+        <td class="net-cell" title="VM_GOOD_N"><code>VM_GOOD_N</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">88.7, 58.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP50</b></td>
+        <td class="net-cell" title="T1_CH1"><code>T1_CH1</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">94.3, 56.7</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP51</b></td>
+        <td class="net-cell" title="CAM_RST"><code>CAM_RST</code></td>
+        <td>RST</td>
+        <td class="coord-cell">42.5, 55.7</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP52</b></td>
+        <td class="net-cell" title="DRIVE_FUSED"><code>DRIVE_FUSED</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">90.2, 55.5</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP53</b></td>
+        <td class="net-cell" title="ACT_FEED"><code>ACT_FEED</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">100.5, 55.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP54</b></td>
+        <td class="net-cell" title="VBAT_ACT"><code>VBAT_ACT</code></td>
+        <td>PWR</td>
+        <td class="coord-cell">105.5, 55.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP55</b></td>
+        <td class="net-cell" title="SDA_1V8"><code>SDA_1V8</code></td>
+        <td>I2C_SPI</td>
+        <td class="coord-cell">44.0, 54.1</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP56</b></td>
+        <td class="net-cell" title="D3_1V8"><code>D3_1V8</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">31.6, 53.7</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP57</b></td>
+        <td class="net-cell" title="CAM_D1"><code>CAM_D1</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">30.4, 53.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP58</b></td>
+        <td class="net-cell" title="CAM_D2"><code>CAM_D2</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">33.0, 52.6</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP59</b></td>
+        <td class="net-cell" title="D6_1V8"><code>D6_1V8</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">31.0, 51.3</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP60</b></td>
+        <td class="net-cell" title="CAM_D6"><code>CAM_D6</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">34.3, 50.9</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP61</b></td>
+        <td class="net-cell" title="MOTOR_B_IN2"><code>MOTOR_B_IN2</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">52.3, 49.1</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP62</b></td>
+        <td class="net-cell" title="CAM_D7"><code>CAM_D7</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">34.3, 48.4</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP63</b></td>
+        <td class="net-cell" title="MB_IN1"><code>MB_IN1</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">52.1, 47.5</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP64</b></td>
+        <td class="net-cell" title="T3_CH1"><code>T3_CH1</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">95.3, 47.4</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP65</b></td>
+        <td class="net-cell" title="MB_IN2"><code>MB_IN2</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">51.9, 46.1</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP66</b></td>
+        <td class="net-cell" title="D4_1V8"><code>D4_1V8</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">33.2, 46.1</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP67</b></td>
+        <td class="net-cell" title="BOOT_STOP_N"><code>BOOT_STOP_N</code></td>
+        <td>RST</td>
+        <td class="coord-cell">20.7, 46.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP68</b></td>
+        <td class="net-cell" title="ACT_ARMED"><code>ACT_ARMED</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">99.3, 44.5</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP69</b></td>
+        <td class="net-cell" title="ARM_CLK"><code>ARM_CLK</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">103.2, 44.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP70</b></td>
+        <td class="net-cell" title="D5_1V8"><code>D5_1V8</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">33.9, 43.7</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP71</b></td>
+        <td class="net-cell" title="PWDN_1V8"><code>PWDN_1V8</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">39.4, 43.7</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP72</b></td>
+        <td class="net-cell" title="MA_CPH"><code>MA_CPH</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">45.6, 41.8</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP73</b></td>
+        <td class="net-cell" title="ENC_RST_N"><code>ENC_RST_N</code></td>
+        <td>RST</td>
+        <td class="coord-cell">72.1, 41.2</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP74</b></td>
+        <td class="net-cell" title="VM_GOOD"><code>VM_GOOD</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">92.2, 39.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP75</b></td>
+        <td class="net-cell" title="CAM_2V8"><code>CAM_2V8</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">35.4, 38.5</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP76</b></td>
+        <td class="net-cell" title="MA_IP"><code>MA_IP</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">47.0, 38.2</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP77</b></td>
+        <td class="net-cell" title="BUBBLE_EN"><code>BUBBLE_EN</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">67.3, 35.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP78</b></td>
+        <td class="net-cell" title="CAM_OE_N"><code>CAM_OE_N</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">55.5, 34.9</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP79</b></td>
+        <td class="net-cell" title="EN_CAM_AV"><code>EN_CAM_AV</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">55.9, 33.5</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP80</b></td>
+        <td class="net-cell" title="5V_ACT"><code>5V_ACT</code></td>
+        <td>PWR</td>
+        <td class="coord-cell">64.0, 33.2</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP81</b></td>
+        <td class="net-cell" title="EN_CAM_IO"><code>EN_CAM_IO</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">58.6, 32.3</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP82</b></td>
+        <td class="net-cell" title="AUX_EN"><code>AUX_EN</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">64.9, 32.1</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP83</b></td>
+        <td class="net-cell" title="MOTOR_A_IN2"><code>MOTOR_A_IN2</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">60.9, 31.8</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP84</b></td>
+        <td class="net-cell" title="TRACK_CLR_N"><code>TRACK_CLR_N</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">63.3, 31.4</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP85</b></td>
+        <td class="net-cell" title="MB_IP"><code>MB_IP</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">60.5, 30.2</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP86</b></td>
+        <td class="net-cell" title="CHIP_EN"><code>CHIP_EN</code></td>
+        <td>RST</td>
+        <td class="coord-cell">17.5, 29.5</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP87</b></td>
+        <td class="net-cell" title="MOTOR_A_EN"><code>MOTOR_A_EN</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">63.3, 29.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP88</b></td>
+        <td class="net-cell" title="TRACK_READY"><code>TRACK_READY</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">63.2, 26.9</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP89</b></td>
+        <td class="net-cell" title="MOTOR_A_IN1"><code>MOTOR_A_IN1</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">51.4, 26.8</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP90</b></td>
+        <td class="net-cell" title="WATER_SW_EN"><code>WATER_SW_EN</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">31.7, 25.9</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP91</b></td>
+        <td class="net-cell" title="BUBBLE_SW_EN"><code>BUBBLE_SW_EN</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">93.7, 25.9</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP92</b></td>
+        <td class="net-cell" title="MOTOR_B_IN1"><code>MOTOR_B_IN1</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">53.2, 25.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP93</b></td>
+        <td class="net-cell" title="CAM_PWDN"><code>CAM_PWDN</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">58.1, 22.3</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP94</b></td>
+        <td class="net-cell" title="RUN_SOURCE"><code>RUN_SOURCE</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">101.7, 22.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP95</b></td>
+        <td class="net-cell" title="ACT_CLR_N"><code>ACT_CLR_N</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">104.3, 22.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP96</b></td>
+        <td class="net-cell" title="5V_CTRL"><code>5V_CTRL</code></td>
+        <td>PWR</td>
+        <td class="coord-cell">84.5, 22.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP97</b></td>
+        <td class="net-cell" title="DRIVE_ARMED"><code>DRIVE_ARMED</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">63.4, 19.8</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP98</b></td>
+        <td class="net-cell" title="ENC_VCC"><code>ENC_VCC</code></td>
+        <td>PWR</td>
+        <td class="coord-cell">84.5, 19.5</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP99</b></td>
+        <td class="net-cell" title="MOTOR_B_EN"><code>MOTOR_B_EN</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">66.0, 19.5</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP100</b></td>
+        <td class="net-cell" title="MA1"><code>MA1</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">41.5, 19.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP101</b></td>
+        <td class="net-cell" title="MA2"><code>MA2</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">46.5, 19.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP102</b></td>
+        <td class="net-cell" title="MB1"><code>MB1</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">56.5, 19.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP103</b></td>
+        <td class="net-cell" title="MB2"><code>MB2</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">61.5, 19.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP104</b></td>
+        <td class="net-cell" title="PWM_A_SAFE"><code>PWM_A_SAFE</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">66.3, 18.2</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP105</b></td>
+        <td class="net-cell" title="PWM_B_SAFE"><code>PWM_B_SAFE</code></td>
+        <td>SIG</td>
+        <td class="coord-cell">68.2, 17.1</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP106</b></td>
+        <td class="net-cell" title="WATER_5V_OUT"><code>WATER_5V_OUT</code></td>
+        <td>PWR</td>
+        <td class="coord-cell">27.7, 17.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP107</b></td>
+        <td class="net-cell" title="AUX_5V_OUT"><code>AUX_5V_OUT</code></td>
+        <td>PWR</td>
+        <td class="coord-cell">73.7, 17.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr>
+<tr>
+        <td><b>TP108</b></td>
+        <td class="net-cell" title="BUBBLE_5V_OUT"><code>BUBBLE_5V_OUT</code></td>
+        <td>PWR</td>
+        <td class="coord-cell">89.7, 17.0</td>
+        <td><span class="pill ok">ROUTED</span></td>
+      </tr></tbody>
+    </table>
+  </div>
+<script>
+function toggle(id, on) {
+  const el = document.getElementById(id);
+  if (el) el.style.display = on ? '' : 'none';
+}
+</script>
+</body>
+</html>

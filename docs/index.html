@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PogoForge（探针工坊）— 嘉立创 EDA 1:1 针床治具编译器 · 在线交互式显微镜与真引擎验证</title>
+  <style>
+    :root {
+      --bg: #080d18;
+      --card: #101828;
+      --border: #25344f;
+      --accent: #20c997;
+      --accent2: #74c0fc;
+      --warn: #ffd43b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 15% 0%, #152544, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 36px 24px 64px; }
+    .pill {
+      display: inline-block;
+      background: rgba(32, 201, 151, 0.14);
+      border: 1px solid var(--accent);
+      color: #63e6be;
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    h1 { font-size: clamp(28px, 4vw, 44px); margin: 14px 0 10px; line-height: 1.2; }
+    .lead { color: var(--muted); font-size: 17px; max-width: 860px; margin: 0 0 22px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 11px 18px; border-radius: 10px; text-decoration: none;
+      font-weight: 700; font-size: 15px; transition: transform .12s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: var(--accent); color: #051310; }
+    .btn-secondary { background: #18253d; color: var(--accent2); border: 1px solid #30476e; }
+    .kpis {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px; margin: 22px 0 34px;
+    }
+    .kpi {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px 18px;
+    }
+    .kpi .k { font-size: 13px; color: var(--muted); }
+    .kpi .v { font-size: 24px; font-weight: 800; color: #63e6be; margin-top: 4px; }
+    h2 { font-size: 23px; margin: 36px 0 14px; border-left: 4px solid var(--accent); padding-left: 12px; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .card h3 { margin: 0; font-size: 17px; color: var(--accent2); }
+    .card p { margin: 0; font-size: 14px; color: var(--muted); }
+    .card img {
+      width: 100%; border-radius: 10px; border: 1px solid #2b3e5e; background: #000;
+    }
+    code { background: #162238; padding: 2px 6px; border-radius: 5px; font-size: 13px; color: #a5f3fc; }
+    footer {
+      margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border);
+      font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+    }
+    footer a { color: var(--accent2); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <span class="pill">#嘉立创EDA AI生态热身赛 · 工具生态赛道 · 100% 离线确定性</span>
+    <h1>PogoForge（探针工坊）</h1>
+    <p class="lead">
+      一键把嘉立创 EDA 专业版（<code>.eprj3</code> / <code>.epcb2</code>）电路板编译为可直接打样的 <strong>1:1 探针载板 + 真多边形 CNC 狗骨 FR4 定位框 + BOM + Python HIL 烧录测试脚本</strong>。
+      经 GitHub Actions 云端真实官方 <strong>EasyEDA / JLCEDA Pro v4.1.126</strong> 无头引擎实测：双板识别、4 层内层 100% 加载与 Gerber 导出、启用 <code>5 mil SAFE</code> 规则原生 DRC <strong>0 违规</strong>。
+    </p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="demo/tc1-microscope.html">🔬 打开 TC1 交互式显微镜（RA6E2 2L 烧录架）</a>
+      <a class="btn btn-primary" href="demo/tc2-microscope.html">🔬 打开 TC2 交互式显微镜（CyberTrack-A4 4L 108 针 ICT）</a>
+      <a class="btn btn-secondary" href="https://github.com/XinOrigin/pogoforge">GitHub 源码仓</a>
+      <a class="btn btn-secondary" href="https://github.com/XinOrigin/pogoforge/actions">云端真实引擎 CI 日志</a>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="k">官方 v4.1.126 原生 DRC</div><div class="v">0 违规（4/4 板）</div></div>
+      <div class="kpi"><div class="k">TC2 4L 内层加载与布通</div><div class="v">108/108 · 223/223 线</div></div>
+      <div class="kpi"><div class="k">CAD 落盘重读镜像残差</div><div class="v">0.000 mm</div></div>
+      <div class="kpi"><div class="k">DUT POURED 铺铜锁 &amp; Delta-0</div><div class="v">100% LOCKED</div></div>
+    </div>
+
+    <h2>1. 官方 EasyEDA / JLCEDA Pro v4.1.126 真实无头引擎直出渲染（零 PS / 零手工修图）</h2>
+    <p class="lead" style="margin-bottom:16px;">
+      以下 4 张图全部由 GitHub Actions Ubuntu 云端启动官方 <code>easyeda-pro-linux-x64-4.1.126</code> 打开 PogoForge 生成的双板 <code>.eprj3</code> 工程后，调用官方 API <code>getCurrentRenderedAreaImage()</code> 实时截取（同步导出并通过校验的真实 Gerber 含 <code>.G1/.G2</code> 内层与 <code>.GKO</code> 狗骨内腔）。
+    </p>
+    <div class="grid2">
+      <div class="card">
+        <h3>TC1 载板 · RA6E2 2L 创客烧录架（73.34×46.86 mm）</h3>
+        <img src="images/official-tc1-carrier.png" alt="TC1 Official Carrier Render" />
+        <p>实测：<code>9/9</code> 满布通、<code>34/34</code> 铜线 + <code>4/4</code> 过孔全加载、<code>GND</code> 隔离防 <code>+5V</code> 邻接 <code>SWDIO</code>、拒绝 <code>USB1.14</code> 负焊环槽孔、原生 <code>5 mil SAFE</code> DRC <code>0</code> 违规。</p>
+      </div>
+      <div class="card">
+        <h3>TC1 FR4 定位框 · 矩形 + 4 处 Ø2.0mm CNC 狗骨</h3>
+        <img src="images/official-tc1-guide_plate.png" alt="TC1 Official Guide Plate Render" />
+        <p>实测：0 铜皮 1.6 mm FR4，官方导出 <code>Gerber_BoardOutlineLayer.GKO</code>（<code>1,611 B</code>，<code>40×D01 / 2×D02</code> 双轮廓），狗骨入口喉宽 <code>2.546 mm ≥ 2.2 mm</code>。</p>
+      </div>
+      <div class="card">
+        <h3>TC2 载板 · CyberTrack-A4 4L 108 针 ICT（含 4 根防弯支撑柱）</h3>
+        <img src="images/official-tc2-carrier.png" alt="TC2 Official Carrier Render" />
+        <p>实测：红(Top 88) / 蓝(Bot 25) / 黄(Inner1 37) / 绿(Inner2 73) 四层 <code>223/223</code> 铜线 100% 加载并导出 <code>.G1/.G2</code> Gerber，<code>4</code> 根防弯支撑柱 <code>SP1..SP4</code>，多边排针高压隔离 <code>HV-Logic: false</code>，原生 DRC <code>0</code> 违规。</p>
+      </div>
+      <div class="card">
+        <h3>TC2 FR4 定位框 · 真实 L 形防呆腔 + 5 处凸角狗骨</h3>
+        <img src="images/official-tc2-guide_plate.png" alt="TC2 Official Guide Plate Render" />
+        <p>实测：按 6 顶点 L 形主板真实外轮廓外扩 <code>+0.20 mm</code> 滑动配合，官方导出 <code>Gerber_BoardOutlineLayer.GKO</code>（<code>1,887 B</code>，<code>50×D01 / 2×D02</code>），5 凸角圆弧狗骨 + 1 内凹直角零干涉。</p>
+      </div>
+    </div>
+
+    <h2>2. 单文件交互式 3 层叠合显微镜（点击上方绿色按钮免安装即刻体验）</h2>
+    <div class="grid2">
+      <div class="card">
+        <h3>TC1 交互式显微镜预览（RA6E2）</h3>
+        <a href="demo/tc1-microscope.html"><img src="images/tc1-ra6e2-microscope.png" alt="TC1 Interactive Microscope" /></a>
+        <p><a href="demo/tc1-microscope.html" style="color:#63e6be;font-weight:700;">进入交互式分层检查 →</a>（可逐层开关 DUT/载板/狗骨框/MLCC 避让区与探针清单）</p>
+      </div>
+      <div class="card">
+        <h3>TC2 交互式显微镜预览（CyberTrack-A4 4L）</h3>
+        <a href="demo/tc2-microscope.html"><img src="images/tc2-cybertrack-microscope.png" alt="TC2 Interactive Microscope" /></a>
+        <p><a href="demo/tc2-microscope.html" style="color:#63e6be;font-weight:700;">进入交互式分层检查 →</a>（检视 L 形防呆定位腔、108 根四层逃逸线与 SP1–SP4 防弯支撑柱）</p>
+      </div>
+    </div>
+
+    <footer>
+      <span>PogoForge（探针工坊）· MIT License · <code>#嘉立创EDA AI生态热身赛</code></span>
+      <span><a href="https://github.com/XinOrigin/pogoforge">GitHub</a> · <a href="https://github.com/XinOrigin/pogoforge/blob/main/ACCEPTANCE.md">ACCEPTANCE.md</a></span>
+    </footer>
+  </div>
+</body>
+</html>

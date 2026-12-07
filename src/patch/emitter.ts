@@ -158,6 +158,8 @@ function makeAttrPayload(
   x: number | null,
   y: number | null,
   valueVisible: boolean,
+  fontSize = 45,
+  strokeWidth = 6,
 ): Record<string, unknown> {
   return {
     groupId: 0,
@@ -170,8 +172,8 @@ function makeAttrPayload(
     keyVisible: false,
     valueVisible,
     fontFamily: 'default',
-    fontSize: 45,
-    strokeWidth: 6,
+    fontSize,
+    strokeWidth,
     bold: false,
     italic: false,
     origin: 'LEFT_BOTTOM',
@@ -248,8 +250,8 @@ function appendStandardPcbSingletons(
   lines.push(makeLayerRec(tk++, LAYER.TOP, 'TOP', 'Top Layer', '#ff0000', '#7f0000'));
   lines.push(makeLayerRec(tk++, LAYER.BOTTOM, 'BOTTOM', 'Bottom Layer', '#0000ff', '#00007f'));
   if (layerCount === 4) {
-    lines.push(makeLayerRec(tk++, LAYER.INNER1, 'SIGNAL', 'Inner1', '#999966', '#4c4c33'));
-    lines.push(makeLayerRec(tk++, LAYER.INNER2, 'SIGNAL', 'Inner2', '#008000', '#004000'));
+    lines.push(makeLayerRec(tk++, LAYER.INNER1, 'SIGNAL', 'Inner1', '#d4b84a', '#6a5c25'));
+    lines.push(makeLayerRec(tk++, LAYER.INNER2, 'SIGNAL', 'Inner2', '#00d070', '#006838'));
   }
   lines.push(makeLayerRec(tk++, LAYER.TOP_SILK, 'TOP_SILK', 'Top Silkscreen Layer', '#ffcc00', '#7f6600'));
   lines.push(makeLayerRec(tk++, LAYER.BOTTOM_SILK, 'BOT_SILK', 'Bottom Silkscreen Layer', '#66cc33', '#336619'));
@@ -1005,8 +1007,12 @@ function buildCarrierEpcb2Content(
   });
 
   // Place Pogo Receptacle COMPONENTs + child ATTRs + PAD_NETs
+  const denseCarrier = layout.probes.length > 24;
+  const tpFontSize = denseCarrier ? 26 : 45;
+  const tpStrokeWidth = denseCarrier ? 4 : 6;
   let compSeq = 1;
-  for (const p of layout.probes) {
+  for (let pIdx = 0; pIdx < layout.probes.length; pIdx++) {
+    const p = layout.probes[pIdx]!;
     const cid = `cp${compSeq++}`;
     lines.push({
       outer: { type: 'COMPONENT', ticket: tk++, id: cid },
@@ -1034,9 +1040,11 @@ function buildCarrierEpcb2Content(
       outer: { type: 'ATTR', ticket: tk++, id: `${cid}-dev` },
       inner: makeAttrPayload(cid, 'Device', devPogoUuid, null, null, false),
     });
+    const desDx = denseCarrier ? (pIdx % 2 === 0 ? 28 : -68) : 45;
+    const desDy = denseCarrier ? (pIdx % 3 === 0 ? 24 : -34) : 45;
     lines.push({
       outer: { type: 'ATTR', ticket: tk++, id: `${cid}-des` },
-      inner: makeAttrPayload(cid, 'Designator', p.probeRef, p.x + 45, p.y + 45, true),
+      inner: makeAttrPayload(cid, 'Designator', p.probeRef, p.x + desDx, p.y + desDy, true, tpFontSize, tpStrokeWidth),
     });
     lines.push({
       outer: { type: 'PAD_NET', ticket: tk++, id: JSON.stringify(['PAD_NET', cid, '1', 'e1']) },
@@ -1075,9 +1083,21 @@ function buildCarrierEpcb2Content(
       outer: { type: 'ATTR', ticket: tk++, id: `${cid}-dev` },
       inner: makeAttrPayload(cid, 'Device', devUuid, null, null, false),
     });
+    const hdrDesX =
+      h.edge === 'LEFT'
+        ? h.originX + 75
+        : h.edge === 'RIGHT'
+          ? h.originX - 135
+          : h.originX;
+    const hdrDesY =
+      h.edge === 'TOP'
+        ? h.originY - 105
+        : h.edge === 'BOTTOM'
+          ? h.originY + 65
+          : h.originY - 35;
     lines.push({
       outer: { type: 'ATTR', ticket: tk++, id: `${cid}-des` },
-      inner: makeAttrPayload(cid, 'Designator', h.headerRef, h.originX, h.originY + 65, true),
+      inner: makeAttrPayload(cid, 'Designator', h.headerRef, hdrDesX, hdrDesY, true),
     });
     for (const pin of h.pins) {
       lines.push({

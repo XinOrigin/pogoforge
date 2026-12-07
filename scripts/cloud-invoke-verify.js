@@ -64,7 +64,7 @@ for (const pcbInfo of result.pcbs) {
 
   try {
     if (eda.dmt_EditorControl?.waitForDocumentReady) {
-      await eda.dmt_EditorControl.waitForDocumentReady();
+      await eda.dmt_EditorControl.waitForDocumentReady(pcbInfo.uuid);
     }
   } catch (e) {
     entry.errors.push(`waitForDocumentReady: ${String(e)}`);
