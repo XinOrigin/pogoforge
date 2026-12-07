@@ -9,8 +9,8 @@
 [![CI & Real-Engine lceda-pro Verify](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml/badge.svg)](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node >=20](https://img.shields.io/badge/Node.js-%3E%3D20-339933.svg)](https://nodejs.org)
-[![Tests: 11/11 PASS](https://img.shields.io/badge/Tests-11%2F11%20PASS%20(TC1--TC7)-20c997.svg)](ACCEPTANCE.md)
-[![Real-Engine Verified](https://img.shields.io/badge/EasyEDA%20Pro%20v4.1.126-0%20DRC%20%7C%204L%20Gerber%20Verified-20c997.svg)](https://github.com/XinOrigin/pogoforge/actions/runs/47797035034)
+[![Tests: 12/12 PASS](https://img.shields.io/badge/Tests-12%2F12%20PASS%20(TC1--TC8)-20c997.svg)](ACCEPTANCE.md)
+[![Real-Engine Verified](https://img.shields.io/badge/EasyEDA%20Pro%20v4.1.126-0%20DRC%20%7C%204L%20Gerber%20Verified-20c997.svg)](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml)
 
 ---
 
@@ -28,12 +28,12 @@
 
 ## 官方 EasyEDA / JLCEDA Pro v4.1.126 真实无头引擎直出渲染（零 PS / 零手工修图）
 
-以下 4 张图均由 GitHub Actions Ubuntu 云端启动真实官方 **`easyeda-pro-linux-x64-4.1.126`** 打开 PogoForge 生成的双板 `.eprj3` 工程后，经原生 `eda.pcb_Drc.checkDetailed()`（启用 **5 mil `SAFE` 间距规则**）核验 **0 违规** 并实时导出 Gerber ZIP / `.xlsx` BOM 后调用 `getCurrentRenderedAreaImage()` 截取（完整公开实跑日志见 [Run #47797035034](https://github.com/XinOrigin/pogoforge/actions/runs/47797035034)）：
+以下 4 张图均由 GitHub Actions Ubuntu 云端启动真实官方 **`easyeda-pro-linux-x64-4.1.126`** 打开 PogoForge 生成的双板 `.eprj3` 工程后，经原生 `eda.pcb_Drc.checkDetailed()`（启用 **5 mil `SAFE` 间距规则**）核验 **0 违规** 并实时导出 Gerber ZIP / `.xlsx` BOM / SMT CPL 后调用 `getCurrentRenderedAreaImage()` 截取（完整公开实跑日志见 [GitHub Actions CI](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml)）：
 
 | TC1 载板 · `RA6E2` 2L 烧录架（`73.34×46.86 mm`，`9/9` 全通，原生 DRC `0` 违规） | TC1 FR4 定位框 · 0 铜皮 + 4 处 Ø2.0mm CNC 狗骨（`.GKO` `40×D01 / 2×D02`） |
 | :---: | :---: |
 | ![Official TC1 Carrier Render](docs/images/official-tc1-carrier.png) | ![Official TC1 Guide Plate Render](docs/images/official-tc1-guide_plate.png) |
-| **TC2 载板 · `CyberTrack-A4` 4L 108 针（红/蓝/黄/绿四层 `223/223` 线全加载 + `.G1/.G2` Gerber + 4 根防弯柱 `SP1–SP4`，原生 DRC `0` 违规）** | **TC2 FR4 定位框 · 真实 L 形防呆内腔 + 5 处凸角狗骨（`.GKO` `50×D01 / 2×D02`）** |
+| **TC2 载板 · `CyberTrack-A4` 4L 108 针（红/蓝/黄/绿四层 `215/215` 线全加载 + `.G1/.G2` Gerber + 4 根防弯柱 `SP1–SP4`，原生 DRC `0` 违规）** | **TC2 FR4 定位框 · 真实 L 形防呆内腔 + 5 处凸角狗骨（`.GKO` `50×D01 / 2×D02`）** |
 | ![Official TC2 Carrier Render](docs/images/official-tc2-carrier.png) | ![Official TC2 Guide Plate Render](docs/images/official-tc2-guide_plate.png) |
 
 ---
@@ -88,8 +88,8 @@ flowchart LR
 git clone https://github.com/XinOrigin/pogoforge.git
 cd pogoforge
 npm ci
-npm run build:web # 构建 134 KB 浏览器离线同源内核 docs/app/pogoforge-web.js
-npm test          # 编译 TypeScript 并运行全部 11 项单元 / E2E / 3D压板 / ZIP浏览器同源 / 实时 MCP 测试（TC1–TC7，~10s）
+npm run build:web # 构建 135 KB 浏览器离线同源内核 docs/app/pogoforge-web.js
+npm test          # 编译 TypeScript 并运行全部 12 项单元 / E2E / 3D压板 / ZIP浏览器同源 / 硬件回归 / 实时 MCP 测试（TC1–TC8，~10s）
 npm run demo      # 一键复现参赛验收案例并产出 3 层治具（双板 .eprj3 + 压板 CAD + 显微镜，~4s）
 ```
 
@@ -122,19 +122,20 @@ python3 out/ra6e2-jig/fixture_test.py --probe-csv measured.csv [--unpowered]
 
 ---
 
-## 7 组可运行测试案例（TC1–TC7，11/11 测试全绿实测）
+## 8 组可运行测试案例（TC1–TC8，12/12 测试全绿实测）
 
-仓库内置 100% 开源合规（**Apache-2.0 / MIT**，完整许可原文见 [`fixtures/LICENSE-APACHE-2.0.txt`](fixtures/LICENSE-APACHE-2.0.txt) 与 [`fixtures/THIRD_PARTY_LICENSES.md`](fixtures/THIRD_PARTY_LICENSES.md)）的真实硬件工程，无任何假 Mock 数据（最新本地实测 `npm test` **11/11 PASS**，commit `af17575`）：
+仓库内置 100% 开源合规（**Apache-2.0 / MIT**，完整许可原文见 [`fixtures/LICENSE-APACHE-2.0.txt`](fixtures/LICENSE-APACHE-2.0.txt) 与 [`fixtures/THIRD_PARTY_LICENSES.md`](fixtures/THIRD_PARTY_LICENSES.md)）的真实硬件工程，无任何假 Mock 数据（最新本地实测 `npm test` **12/12 PASS**）：
 
 | 案例 | 输入工程 / 场景 | 运行命令 | 实测预期结果 |
 | :-: | :--- | :--- | :--- |
 | **TC1（正常 2L）** | `fixtures/ra6e2`（Apache-2.0，2 层 MCU 双板工程，0 NPTH） | `node dist/cli/index.js forge fixtures/ra6e2 --out out/tc1 --profile bringup --side auto --pogo P75` | 退出码 `0`；载板 `73.34×46.86 mm`（2L，命中嘉立创 ¥5 档）；自动拒绝 SMD `MD` 与 `USB1.14` 槽孔负焊环，覆盖 `9/10`、**`9/9` 100% 全通**；`J1` 实现 `GND` 隔离（`+5V` 零邻接 `SWDIO`）；FR4 定位框内腔 `53.74×23.26 mm`（狗骨喉宽 `2.546 mm`，官方导出 `.GKO` `40×D01 / 2×D02`）；镜像残差 **`0.000 mm`**；原生 `v4.1.126` DRC **`0` 违规**；`fixture_test.py` 实测拦截 `0V` 死轨、`NaN`、过压与缺失连续性，并支持 `--unpowered` 通过。 |
-| **TC2（4L 异形板压测）** | `fixtures/cybertrack-a4`（Apache-2.0，4 层 L 形板，5.5 MB，218 器件 / 11,488 线 / 920 过孔） | `node dist/cli/index.js forge fixtures/cybertrack-a4 --out out/tc2 --profile ict --side auto --pogo P50 --untent-vias --patch-dut` | 退出码 `0`；覆盖 **`108/158`**，4L A* 逃逸布线 **`108/108`（100% 全通，0 飞线）**；`1.5 mm` 细网格自动落位 **4 根内部防弯支撑柱 `SP1–SP4`**（应对 8.1 kgf 弹力）；多边排针高压隔离 **`HV-Logic: false`**；官方真引擎 `v4.1.126` 全量加载 `223/223` 铜线（`L1:88, L2:25, L15:37, L16:73`）、导出 `.G1/.G2` 内层 Gerber 与 L 形 5 狗骨 `.GKO`（`50×D01 / 2×D02`），原生 `5 mil SAFE` DRC **`0` 违规**；`--patch-dut` 通过 **Delta-0 门禁**（`deltaErrors=0, deltaWarnings=0`，80 个过孔开窗且 **DUT `POURED` SHA-256 100% 锁定**）。 |
+| **TC2（4L 异形板压测）** | `fixtures/cybertrack-a4`（Apache-2.0，4 层 L 形板，5.5 MB，218 器件 / 11,488 线 / 920 过孔） | `node dist/cli/index.js forge fixtures/cybertrack-a4 --out out/tc2 --profile ict --side auto --pogo P50 --untent-vias --patch-dut` | 退出码 `0`；载板 `124.00×107.36 mm`（4L），覆盖 **`108/158`**，4L A* 逃逸布线 **`108/108`（100% 全通，0 飞线）**；`1.5 mm` 细网格自动落位 **4 根内部防弯支撑柱 `SP1–SP4`**（应对 8.1 kgf 弹力，实测距探针最小 `4.80 mm ≥ 3.71 mm`）；多边排针高压隔离 **`HV-Logic: false`**；官方真引擎 `v4.1.126` 全量加载 `215/215` 铜线（`L1:88, L2:24, L15:37, L16:66`）、导出 `.G1/.G2` 内层 Gerber、SMT CPL 与 L 形 5 狗骨 `.GKO`（`50×D01 / 2×D02`），原生 `5 mil SAFE` DRC **`0` 违规**；`--patch-dut` 通过 **Delta-0 门禁**（`deltaErrors=0, deltaWarnings=0`，80 个过孔开窗且 **DUT `POURED` SHA-256 100% 锁定**）。 |
 | **TC3（故障注入→闭环重验）** | 向 `RA6E2` 载板注入跨焊盘短路、跨过孔短路、非法 `PAD.layerId=15` 及缺失清单 | `npm test`（`tests/e2e.test.mjs`）或 `npm run demo` | `verify` 准确拦截并返回 `[ILLEGAL_PAD_LAYER, DRC_TRACK_PAD_CLEARANCE, DRC_TRACK_VIA_CLEARANCE, MISSING_HIL_MANIFEST_FOR_POURED_PROOF]`；重新 `forge` 闭环修复后再次 `verify` 返回 `ok: true, faultCodes: []`。 |
 | **TC4（异常输入与参数边界）** | 自包含畸形文件 [`fixtures/malformed-sample.epcb2`](fixtures/malformed-sample.epcb2) + 非法参数（`--pogo P999` / `--profile=bogus` / 布尔等号 / 非法 `--heights` JSON / 0 探针空板） | `node dist/cli/index.js plan fixtures/malformed-sample.epcb2 --json` | 零未捕获堆栈崩溃，确定性退出码 **`3`**，返回结构化 `FATAL_INPUT_ERROR` / `CLI_VALIDATION_ERROR`；0 探针板诚实汇报 `0%` 覆盖率。 |
 | **TC5（实时 MCP 闭环）** | 通过 `StdioClientTransport` 直连 `dist/mcp/server.js` | `node --test tests/mcp.test.mjs` | 暴露带 `readOnlyHint` 注解的 `dft_plan` / `dft_forge` / `dft_verify` 紧凑 JSON 工具，实跑 `bringup` + `ict` + 免手填 `minPitchMm` 验收 + `isError: true` 畸形容错。 |
 | **TC6（水密 3D 顶层压板 CAD）** | `fixtures/ra6e2`（`3.0 mm`）& `fixtures/cybertrack-a4`（`4.0 mm`）顶层压板 `.dxf`/`.stl`/`.scad` 生成与拓扑核验 | `node --test tests/press-plate-web.test.mjs` | 校验通用 R12 `AC1009` DXF（含 4× Ø3.4 mm `MH1..MH4` 圆孔实体与 `RELIEF_WINDOW` 层）、**水密流形 STL**（`openEdges === 0`、`manifold: true`、严格 `V-E+F = 2-2g` 拓扑、零 `NaN`/`Infinity`、正体积、三角面数精准一致）及参数化 OpenSCAD（`linear_extrude` + `MH1..MH4`），TC1 实出 `3.0 mm`、TC2 实出 `4.0 mm`。 |
-| **TC7（`.zip` 直读 + 浏览器同源包）** | `docs/samples/ra6e2.zip` & `docs/samples/cybertrack-a4.zip` 经 Node CLI/SDK 与 `134 KB` 压缩浏览器包 `docs/app/pogoforge-web.js` 全链路编译打包 | `node --test tests/press-plate-web.test.mjs` | Node SDK/CLI 直读 `.zip` 达成 `9/9` 全通；压缩版 `docs/app/pogoforge-web.js` 内存中跑通 `RA6E2`（`9/9`）与 `CyberTrack-A4`（4L `108/108`、`SP1–SP4`、`HV-Logic: false`、`0.000 mm` 残差、`0` 错、水密压板）；`buildFixtureZipBytes()` 输出并校验全部 **11 个完整交付文件**。 |
+| **TC7（`.zip` 直读 + 浏览器同源包）** | `docs/samples/ra6e2.zip` & `docs/samples/cybertrack-a4.zip` 经 Node CLI/SDK 与 `135 KB` 压缩浏览器包 `docs/app/pogoforge-web.js` 全链路编译打包 | `node --test tests/press-plate-web.test.mjs` | Node SDK/CLI 直读 `.zip` 达成 `9/9` 全通；压缩版 `docs/app/pogoforge-web.js` 内存中跑通 `RA6E2`（`9/9`）与 `CyberTrack-A4`（4L `108/108`、`SP1–SP4`、`HV-Logic: false`、`0.000 mm` 残差、`0` 错、水密压板）；`buildFixtureZipBytes()` 输出并校验全部 **11 个完整交付文件**。 |
+| **TC8（硬件栈叠与边界回归）** | `CyberTrack-A4`（`allowSmdPads=true` 偏置多边 + `dual` 双面）& `RA6E2`（`dual + smd`）+ `SP1–SP4` 螺钉头净空与铜柱 Z 栈叠 | `node --test tests/press-plate-web.test.mjs` | 偏置多边 110 针动态扩板零 `MH1..MH4` 溢出；双面 `dual` 模式自动防载板 XY 投影碰撞并输出 `DUAL_SIDE_CLAMSHELL_NOTE`；`SP1–SP4` 与探针间距 `≥ 3.71 mm`（防背面 Ø5.5 mm M3 螺钉头短路）；M-F 公母铜柱身长与探针工作高度精准平齐（`15.5 mm` / `13.5 mm`），`0` 违规全绿。 |
 
 ### 多板模糊测试（Zero-Crash 实测）
 

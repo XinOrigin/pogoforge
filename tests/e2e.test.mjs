@@ -75,7 +75,7 @@ test('TC1 — Normal 2L Bring-Up Jig (RA6E2-eprj3): safe SWD pinout, CNC dogbone
     const bomText = fs.readFileSync(res.artifacts.bomCsvPath, 'utf8');
     assert.ok(bomText.includes('R75-3W'));
     assert.ok(bomText.includes('P75-H2') || bomText.includes('P75-E2'));
-    assert.ok(bomText.includes('M3x14mm + 12mm Male-Female Brass Hex Standoff (M-F)'));
+    assert.ok(bomText.includes('M3x15.5mm + 11mm Male-Female Brass Hex Standoff (M-F)'));
     assert.ok(bomText.includes('Hold-Down Clamp') && bomText.includes('Thumb-Nuts'));
     assert.ok(!bomText.includes('C2906441'), 'Must not duplicate C2906441 across receptacle and pogo pin');
     assert.ok(!bomText.includes('C2337'), 'Must not hardcode C2337 across arbitrary header pin counts');
@@ -164,7 +164,7 @@ test('TC2 — 4L Multi-Layer Stress & L-Shaped Cavity (CyberTrack-A4): 108/108 1
       'Must emit honest infeasibility certificates for blocked top-only SMD/tented-via nets',
     );
 
-    // 2B: Full ICT with opt-in --untent-vias + --patch-dut unlocks 107/107 4L routing + true L-shaped cavity!
+    // 2B: Full ICT with opt-in --untent-vias + --patch-dut unlocks 108/108 4L routing + true L-shaped cavity!
     const forged = forgeFixture({
       inputPath: CT_DIR,
       outputDir: out,

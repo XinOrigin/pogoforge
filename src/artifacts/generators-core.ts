@@ -43,8 +43,10 @@ export function buildFixtureArtifactsInMemory(
   const spec = plan.pogoSpec;
   const pressPlate = compileTopPressPlate(projectName, layout, plan);
 
-  // 1. Fixture BOM CSV (honest distinct MPNs, THT crown vs flat spear tip split, accurate Z-stackup & hold-down clamp!)
-  const standoffLenMm = Math.max(8, Math.round(spec.workingHeightMm - 1.6));
+  // 1. Fixture BOM CSV (coherent Z-stackup: both corner M-F standoffs & interior support posts match
+  //    spec.workingHeightMm so 1.6mm FR4 locating cradle wraps the 1.6mm DUT flush at Z=[workingHeight, workingHeight+1.6]!)
+  const standoffLenMm = spec.supportPostHeightMm; // Matches DUT underside & cradle underside 1:1 (e.g. 13.5 / 15.5 / 24.5 mm)
+  const studLenMm = Math.ceil(1.6 + pressPlate.stats.thicknessMm + 6.4); // 1.6mm cradle + 3–4mm press-plate + M3 nut engagement (~12 mm)
   const crownProbes = plan.probes.filter((p) => p.recommendedTip === spec.pogoCrownPart);
   const spearProbes = plan.probes.filter((p) => p.recommendedTip !== spec.pogoCrownPart);
 
@@ -118,11 +120,11 @@ export function buildFixtureArtifactsInMemory(
   bomRows.push([
     itemNo++,
     'Mechanical Standoff',
-    `M3x${standoffLenMm}mm + 12mm Male-Female Brass Hex Standoff (M-F)`,
-    `GENERIC-M3x${standoffLenMm}-MF12-BRASS`,
+    `M3x${standoffLenMm}mm + ${studLenMm}mm Male-Female Brass Hex Standoff (M-F)`,
+    `GENERIC-M3x${standoffLenMm}-MF${studLenMm}-BRASS`,
     4,
     'MH1 MH2 MH3 MH4',
-    `Female bottom bolts to carrier PCB; body spaces 1.6mm FR4 cradle flush with DUT (${spec.workingHeightMm}mm working height - 1.6mm plate = ${standoffLenMm}mm); 12mm M3 male stud passes through cradle + DUT + top press-bar`,
+    `Female bottom bolts to carrier PCB (Z=0); ${standoffLenMm}mm body (e.g. M3x${Math.floor(standoffLenMm)}mm + 0.5mm washer) aligns 1.6mm FR4 locating cradle flush with DUT underside at Z=${spec.workingHeightMm}mm; ${studLenMm}mm M3 male stud passes through cradle + top press-plate in carrier apron`,
   ]);
   bomRows.push([
     itemNo++,
@@ -419,7 +421,7 @@ def main() -> int:
                 volts = float(row["volts"])
                 cont_raw = (row.get("continuity_ohms") or "").strip()
                 cont = float(cont_raw) if cont_raw else None
-            except ValueError as exc:
+            except (ValueError, TypeError) as exc:
                 failures.append(f"PARSE_ERROR: net={net}: {exc}")
                 continue
             if not math.isfinite(ohms) or not math.isfinite(volts) or (cont is not None and not math.isfinite(cont)):

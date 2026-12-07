@@ -138,3 +138,50 @@ test('TC7 — Direct .zip Archive Input (CLI + SDK) & Zero-Install Browser Bundl
     fs.rmSync(out, { recursive: true, force: true });
   }
 });
+
+test('TC8 — Hardware Stackup, Multi-Edge Header Sizing, Dual-Side Guard & Support-Post Courtyard Regressions', () => {
+  const raZipBytes = new Uint8Array(fs.readFileSync(RA6E2_ZIP));
+  const ctZipBytes = new Uint8Array(fs.readFileSync(CYBER_ZIP));
+
+  // 8A: Skewed multi-edge sizing (allowSmdPads=true adds extra pins to one edge without overflowing into MH1..MH4)
+  const smdCt = forgeFixtureInBrowser(
+    { kind: 'zip', name: 'cybertrack-a4.zip', bytes: ctZipBytes },
+    { profile: 'ict', pogo: 'P50', side: 'auto', untentVias: true, allowSmdPads: true },
+  );
+  assert.equal(smdCt.ok, true);
+  assert.equal(smdCt.layout.unroutedNets.length, 0);
+  assert.equal(smdCt.verification.carrierGate.summary.totalErrors, 0);
+  assert.equal(smdCt.verification.guidePlateGate.summary.totalErrors, 0);
+
+  // 8B: Dual-side carrier-XY collision guard + clamshell warning (both CyberTrack-A4 and RA6E2)
+  for (const [label, bytes, extra] of [
+    ['CyberTrack dual', ctZipBytes, { allowSmdPads: false }],
+    ['RA6E2 dual+smd', raZipBytes, { allowSmdPads: true }],
+  ]) {
+    const dualRes = forgeFixtureInBrowser(
+      { kind: 'zip', name: 'dut.zip', bytes },
+      { profile: 'ict', pogo: 'P50', side: 'dual', untentVias: true, ...extra },
+    );
+    assert.equal(dualRes.ok, true, `${label}: expected ok=true`);
+    assert.equal(dualRes.layout.unroutedNets.length, 0, `${label}: expected 0 unrouted`);
+    assert.equal(dualRes.verification.carrierGate.summary.totalErrors, 0, `${label}: expected 0 carrier DRC errors`);
+    assert.ok(
+      dualRes.plan.warnings.some((w) => w.includes('DUAL_SIDE_CLAMSHELL_NOTE')),
+      `${label}: expected DUAL_SIDE_CLAMSHELL_NOTE warning`,
+    );
+  }
+
+  // 8C: Underside M3 screw-head courtyard (>= 3.71 mm for P50) + exact working-height M-F brass standoff Z-stackup
+  const stdCt = forgeFixtureInBrowser(
+    { kind: 'zip', name: 'cybertrack-a4.zip', bytes: ctZipBytes },
+    { profile: 'ict', pogo: 'P50', side: 'auto', untentVias: true },
+  );
+  assert.equal(stdCt.plan.supportPosts.length, 4);
+  for (const sp of stdCt.plan.supportPosts) {
+    for (const pr of stdCt.plan.probes) {
+      const distMm = Math.hypot(sp.x - pr.x, sp.y - pr.y) / 39.37007874;
+      assert.ok(distMm >= 3.71, `${sp.id} too close to ${pr.ref}: ${distMm.toFixed(2)} mm < 3.71 mm`);
+    }
+  }
+  assert.ok(stdCt.artifacts.bomCsv.includes('M3x13.5mm + 12mm Male-Female Brass Hex Standoff (M-F)'));
+});

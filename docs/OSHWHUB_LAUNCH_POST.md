@@ -51,7 +51,7 @@
 
 #### 2. 真实官方 `EasyEDA / JLCEDA Pro v4.1.126` 无头引擎实测证据
 
-为了证明生成的 `.eprj3` 不是“纸面拼凑的假 JSON”，我们在 GitHub Actions Ubuntu 云端直接启动了**真实官方 `easyeda-pro-linux-x64-4.1.126` Linux 无头引擎**对每次提交跑全链路断言（公开实跑日志可逐行复核：[Actions Run #47797035034](https://github.com/XinOrigin/pogoforge/actions/runs/47797035034)）：
+为了证明生成的 `.eprj3` 不是“纸面拼凑的假 JSON”，我们在 GitHub Actions Ubuntu 云端直接启动了**真实官方 `easyeda-pro-linux-x64-4.1.126` Linux 无头引擎**对每次提交跑全链路断言（公开实跑日志可逐行复核：[GitHub Actions CI](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml)）：
 
 > **[此处插入 4 张官方 `v4.1.126` 真引擎直出渲染图：`official-tc1-carrier.png`、`official-tc1-guide_plate.png`、`official-tc2-carrier.png`、`official-tc2-guide_plate.png`]**
 
@@ -62,7 +62,7 @@
 | **原生多板识别** | `boards: 2`（`CarrierPCB` + `FR4LocatingPlate`） | `boards: 2`（`CarrierPCB` + `FR4LocatingPlate`） |
 | **官方 `format validate`** | `error: 0 / warning: 0 / info: 0`（双板） | `error: 0 / warning: 0 / info: 0`（双板） |
 | **探针覆盖与逃逸布通** | 拒扎 SMD `MD` 与 `USB1.14` 槽孔；**`9/9` 100% 全通** | 覆盖 `108/158` 网络；4L A* **`108/108`（100% 全通，0 飞线）** |
-| **真引擎加载走线统计** | `34/34` 条（`L1:16, L2:18`）+ `4/4` 过孔 | **`223/223` 条**（`L1:88, L2:25, L15:37, L16:73`）+ `1/1` 过孔 |
+| **真引擎加载走线统计** | `34/34` 条（`L1:16, L2:18`）+ `4/4` 过孔 | **`215/215` 条**（`L1:88, L2:24, L15:37, L16:66`）+ `1/1` 过孔 |
 | **官方原生 DRC（`5 mil SAFE`）** | **`0` 违规**（`passed: true`） | **`0` 违规**（`passed: true`，4/4 块板全过） |
 | **原生 Gerber / BOM 导出** | 实出 `.GKO`（`1,611 B`，`40×D01 / 2×D02`，4 处狗骨） | 实出 **`.G1` / `.G2` 四层内层 Gerber**（`77.9 KB`）+ `.xlsx` BOM + L 形 5 狗骨 `.GKO`（`50×D01 / 2×D02`） |
 | **硬件物理护栏与安全门禁** | 载板 `73.34×46.86 mm`（命中 ¥5 档）；`+5V` 与 `SWDIO` 由 `GND` 隔离；镜像残差 `0.000 mm` | 应对 8.1 kgf 弹力自动落位 **4 根防弯柱 `SP1–SP4`**；多边 `HV-Logic: false`；`--patch-dut` 80 过孔开窗通过 **Delta-0 门禁**且原板 **`POURED` 铺铜 SHA-256 100% 锁定** |
@@ -82,8 +82,8 @@
 git clone https://github.com/XinOrigin/pogoforge.git
 cd pogoforge
 npm ci
-npm test      # 全部 9 项单元 / E2E / 故障注入 / HIL / 实时 MCP 测试（~9s）
-npm run demo  # 一键产出 TC1/TC2 双板 .eprj3 与交互显微镜（~4s）
+npm test      # 全部 12 项单元 / E2E / 3D压板 / 浏览器同源 / 硬件回归 / HIL / 实时 MCP 测试（~11s）
+npm run demo  # 一键产出 TC1/TC2 双板 .eprj3 + 顶层压板 DXF/STL/SCAD + 交互显微镜（~4s）
 ```
 
 ---
@@ -102,7 +102,7 @@ npm run demo  # 一键产出 TC1/TC2 双板 .eprj3 与交互显微镜（~4s）
 
 1. **暂无实物焊接照片**：目前已完成 GitHub Actions 云端真实官方 `v4.1.126` 引擎打开、原生 DRC（0 违规）及 4L Gerber/GKO/BOM 导出实测，但**尚未实物打样焊接拍治具实拍图**（如果你实际打样拼装了，非常欢迎返图反馈装配公差）；
 2. **器件 3D 限高避让依赖封装查表**：`.epcb2` 源码本身不含器件 3D 模型实体高度，当前通过内置封装高度表 + 用户 `--heights <json>` 覆盖（产物中附带 `assumedHeightsHash` 供核对）；
-3. **格式与极限密度边界**：当前聚焦嘉立创 EDA 专业版 `.eprj3` / `.epcb2`（及包含它们的 `.zip`），不直接解析旧版 `.epro2` 或标准版格式；若 150+ 针极端满载板导致 4 层布线通道饱和，未布通网络会明确标为 `UNROUTED`，绝不强行跨线制造短路，便于进 EDA 手调或升 6 层。
+3. **格式与极限密度边界**：当前聚焦嘉立创 EDA 专业版 CRDT `.epcb2`（支持文件夹式 `.eprj3`、单 `.epcb2` 及含 `.epcb2` 的 `.zip`/`.epro2` 压缩包），不直接解析旧版标准版或 SQLite 格式；若 150+ 针极端满载板导致 4 层布线通道饱和，未布通网络会明确标为 `UNROUTED`，绝不强行跨线制造短路，便于进 EDA 手调或升 6 层。
 
 ---
 
@@ -110,7 +110,8 @@ npm run demo  # 一键产出 TC1/TC2 双板 .eprj3 与交互显微镜（~4s）
 
 - **5 秒免安装浏览器工作台**：https://xinorigin.github.io/pogoforge/
 - **GitHub 开源仓库（MIT）**：https://github.com/XinOrigin/pogoforge
-- **云端官方 `v4.1.126` 真实引擎 CI 公开日志**：https://github.com/XinOrigin/pogoforge/actions/runs/47797035034
+- **云端官方 `v4.1.126` 真实引擎 CI 公开日志**：https://github.com/XinOrigin/pogoforge/actions/runs/47823735087
+- **免运行验厂交付包（Release v1.0.0）**：https://github.com/XinOrigin/pogoforge/releases/tag/v1.0.0
 - **问题反馈 / 砸板子专用 Issue**：https://github.com/XinOrigin/pogoforge/issues
 
 ---
@@ -129,7 +130,7 @@ npm run demo  # 一键产出 TC1/TC2 双板 .eprj3 与交互显微镜（~4s）
 【5 秒零安装试玩｜纯浏览器本地计算，文件不上传服务器】
 在线工作台：https://xinorigin.github.io/pogoforge/
 GitHub 开源仓（MIT）：https://github.com/XinOrigin/pogoforge
-云端官方 v4.1.126 真引擎 CI 公开日志：https://github.com/XinOrigin/pogoforge/actions/runs/47797035034
+云端官方 v4.1.126 真引擎 CI 公开日志：https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml
 
 这是我开源的嘉立创 EDA 专业版离线治具编译器 PogoForge（探针工坊）：
 把你的 .epcb2 / .eprj3 / .zip 拖进网页工作台（或本地跑 Node 20 CLI），几秒自动输出完整 3 层机电一体测试架 ZIP：
@@ -141,17 +142,17 @@ GitHub 开源仓（MIT）：https://github.com/XinOrigin/pogoforge
 【GitHub Actions 官方 EasyEDA/JLCEDA Pro v4.1.126 无头引擎实测】
 - 双板原生识别 boards: 2（CarrierPCB + FR4LocatingPlate）
 - TC1（RA6E2 2L）：9/9 全通，拒扎 SMD 焊脚与 USB-C 槽孔，+5V/SWDIO 由 GND 隔离，原生 5 mil SAFE DRC 0 违规
-- TC2（CyberTrack-A4 4L L 形板）：108/108 全通，真引擎全量加载 223/223 条四层线（含 L15:37 + L16:73），实出 .G1/.G2 内层 Gerber 与 5 狗骨 L 形 .GKO，落位 4 根防弯柱 SP1-SP4，原生 DRC 0 违规，--patch-dut 通过 Delta-0 且原板 POURED SHA-256 100% 锁定
+- TC2（CyberTrack-A4 4L L 形板）：108/108 全通，真引擎全量加载 215/215 条四层线（含 L15:37 + L16:66），实出 .G1/.G2 内层 Gerber、SMT CPL 与 5 狗骨 L 形 .GKO，落位 4 根防弯柱 SP1-SP4，原生 DRC 0 违规，--patch-dut 通过 Delta-0 且原板 POURED SHA-256 100% 锁定
 - 19 块开源真实 .epcb2 盲测 0 崩溃
 
-【视频分段】
+【视频分段（总长 02:04）】
 00:00 开场：官方 v4.1.126 真实引擎打开与 0 DRC 渲染结果
-00:12 TC1 两层板 RA6E2：9/9 全通、拒扎槽孔与烧录命令生成
-00:25 TC2 四层 L 形板 CyberTrack-A4：108 针四层布通与 .G1/.G2/.GKO 实测
-00:40 交互显微镜、无冲突 M3 公母铜柱 BOM 与 Python HIL 严苛门禁
-00:52 故障注入拦截、畸形文件退出码 3 与 Delta-0 / POURED 铺铜锁
-01:04 云端官方真引擎 CI、19 板盲测与 MCP 生态接入
-01:16 诚实边界说明与 3 分钟本地复现
+00:15 TC1 两层板 RA6E2：9/9 全通、拒扎槽孔与烧录命令生成
+00:34 TC2 四层 L 形板 CyberTrack-A4：108 针四层布通与 .G1/.G2/.GKO 实测
+00:54 零安装浏览器工作台、水密 3D 压板、公母铜柱 BOM 与 Python HIL 门禁
+01:12 故障注入拦截、畸形文件退出码 3 与 Delta-0 / POURED 铺铜锁
+01:29 12/12 单测、实时 MCP 闭环、19 板盲测与云端官方真引擎 CI
+01:49 总结、Release v1.0.0 与 5 秒在线试玩 / 3 分钟本地复现
 
 【诚实边界说明】
 1. 尚未附带实物打样焊接照片（已完成云端官方引擎原生 DRC 0 违规与 Gerber/GKO/BOM 实测）；

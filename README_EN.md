@@ -9,8 +9,8 @@
 [![CI & Real-Engine lceda-pro Verify](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml/badge.svg)](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node >=20](https://img.shields.io/badge/Node.js-%3E%3D20-339933.svg)](https://nodejs.org)
-[![Tests: 11/11 PASS](https://img.shields.io/badge/Tests-11%2F11%20PASS%20(TC1--TC7)-20c997.svg)](ACCEPTANCE.md)
-[![Real-Engine Verified](https://img.shields.io/badge/EasyEDA%20Pro%20v4.1.126-0%20DRC%20%7C%204L%20Gerber%20Verified-20c997.svg)](https://github.com/XinOrigin/pogoforge/actions/runs/47797035034)
+[![Tests: 12/12 PASS](https://img.shields.io/badge/Tests-12%2F12%20PASS%20(TC1--TC8)-20c997.svg)](ACCEPTANCE.md)
+[![Real-Engine Verified](https://img.shields.io/badge/EasyEDA%20Pro%20v4.1.126-0%20DRC%20%7C%204L%20Gerber%20Verified-20c997.svg)](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml)
 
 ---
 
@@ -28,12 +28,12 @@ Try PogoForge immediately at **[`https://xinorigin.github.io/pogoforge/`](https:
 
 ## Real Official EasyEDA / JLCEDA Pro v4.1.126 Headless Engine Renders (Unedited)
 
-Every screenshot below was captured directly from the **real official `easyeda-pro-linux-x64-4.1.126`** headless binary running on GitHub Actions Ubuntu (`getCurrentRenderedAreaImage()`) after opening PogoForge's generated 2-board `.eprj3` projects, passing native `eda.pcb_Drc.checkDetailed()` (**5 mil `SAFE` rule active, `0` violations**), and exporting & verifying manufacturing Gerbers + `.xlsx` BOMs (public run: [Run #47797035034](https://github.com/XinOrigin/pogoforge/actions/runs/47797035034)):
+Every screenshot below was captured directly from the **real official `easyeda-pro-linux-x64-4.1.126`** headless binary running on GitHub Actions Ubuntu (`getCurrentRenderedAreaImage()`) after opening PogoForge's generated 2-board `.eprj3` projects, passing native `eda.pcb_Drc.checkDetailed()` (**5 mil `SAFE` rule active, `0` violations**), and exporting & verifying manufacturing Gerbers + `.xlsx` BOMs + SMT CPLs (public CI runs: [GitHub Actions](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml)):
 
 | TC1 Carrier · `RA6E2` 2L Bring-Up Jig (`73.34×46.86 mm`, `9/9` routed, `0` native DRC) | TC1 FR4 Cradle · 0-Cu + 4× Ø2.0mm CNC Dogbones (`.GKO` `40×D01 / 2×D02`) |
 | :---: | :---: |
 | ![Official TC1 Carrier Render](docs/images/official-tc1-carrier.png) | ![Official TC1 Guide Plate Render](docs/images/official-tc1-guide_plate.png) |
-| **TC2 Carrier · `CyberTrack-A4` 4L 108-Pin (`223/223` 4L tracks loaded + `.G1/.G2` Gerbers + `SP1–SP4` support posts, `0` native DRC)** | **TC2 FR4 Cradle · True L-Shaped Poka-Yoke + 5× Dogbones (`.GKO` `50×D01 / 2×D02`)** |
+| **TC2 Carrier · `CyberTrack-A4` 4L 108-Pin (`215/215` 4L tracks loaded + `.G1/.G2` Gerbers + `SP1–SP4` support posts, `0` native DRC)** | **TC2 FR4 Cradle · True L-Shaped Poka-Yoke + 5× Dogbones (`.GKO` `50×D01 / 2×D02`)** |
 | ![Official TC2 Carrier Render](docs/images/official-tc2-carrier.png) | ![Official TC2 Guide Plate Render](docs/images/official-tc2-guide_plate.png) |
 
 ---
@@ -87,8 +87,8 @@ Requires **Node.js >= 20** (optional Python 3 for `fixture_test.py`; zero native
 git clone https://github.com/XinOrigin/pogoforge.git
 cd pogoforge
 npm ci
-npm run build:web # Builds the 134 KB client-side bundle docs/app/pogoforge-web.js
-npm test          # Builds TS & runs all 11 unit / E2E / press-plate CAD / ZIP & browser parity / live MCP tests (~10s)
+npm run build:web # Builds the 135 KB client-side bundle docs/app/pogoforge-web.js
+npm test          # Builds TS & runs all 12 unit / E2E / press-plate CAD / ZIP & browser parity / hardware regressions / live MCP tests (~10s)
 npm run demo      # Reproduces TC1–TC4 + 3-layer CAD (.eprj3 + .dxf/.stl/.scad) + Python HIL + microscope (~4s)
 ```
 
@@ -108,24 +108,25 @@ Exit codes: `0` pass, `2` verification/DRC/constraint failure, `3` CLI validatio
 
 ---
 
-## Reproducible Test Cases (TC1–TC7, 11/11 Tests PASS)
+## Reproducible Test Cases (TC1–TC8, 12/12 Tests PASS)
 
-All bundled real hardware fixtures carry verbatim permissive licenses ([`fixtures/LICENSE-APACHE-2.0.txt`](fixtures/LICENSE-APACHE-2.0.txt), [`fixtures/THIRD_PARTY_LICENSES.md`](fixtures/THIRD_PARTY_LICENSES.md), [`vendor/easyeda-format-skill/LICENSE`](vendor/easyeda-format-skill/LICENSE)); locally verified **11/11 tests PASS** (commit `af17575`):
+All bundled real hardware fixtures carry verbatim permissive licenses ([`fixtures/LICENSE-APACHE-2.0.txt`](fixtures/LICENSE-APACHE-2.0.txt), [`fixtures/THIRD_PARTY_LICENSES.md`](fixtures/THIRD_PARTY_LICENSES.md), [`vendor/easyeda-format-skill/LICENSE`](vendor/easyeda-format-skill/LICENSE)); locally verified **12/12 tests PASS**:
 
 | Case | Real Fixture / Scenario | Command | Verified Result |
 | :-: | :--- | :--- | :--- |
 | **TC1** | `fixtures/ra6e2` (Apache-2.0, 2L, 0 NPTH) | `node dist/cli/index.js forge fixtures/ra6e2 --out out/tc1 --profile bringup --pogo P75` | Exit `0`; `73.34×46.86 mm` (<=100×100 ¥5 tier); rejects SMD `MD` & slotted `USB1.14` (`9/10` probes, **`9/9` routed**, `34/34` tracks, `4/4` vias); `HV-adjacent-to-logic: false` (`GND` guard); `2.546 mm` dogbone throat (`.GKO` `40×D01 / 2×D02`); `0.000 mm` residual; **`0` native v4.1.126 DRC violations**; HIL rejects `0V` dead rails, `NaN`, over-voltage & missing debug continuity. |
-| **TC2** | `fixtures/cybertrack-a4` (Apache-2.0, 4L L-shaped, 5.5 MB, 218 comps, 11,488 tracks) | `node dist/cli/index.js forge fixtures/cybertrack-a4 --out out/tc2 --profile ict --pogo P50 --untent-vias --patch-dut` | Exit `0`; **`108/158`** probes; **`108/108` (100% routed)**; **4 interior anti-bow support posts (`SP1–SP4`)**; **`HV-adjacent-to-logic: false`**; real v4.1.126 loads **`223/223` 4L tracks (`L1:88, L2:25, L15:37, L16:73`)**, exports `.G1`/`.G2` Gerbers & L-shaped `.GKO` (`50×D01 / 2×D02`, 5 dogbones), **`0` native DRC violations**; `--patch-dut` passes **Delta-0 gate** (`deltaErrors=0, deltaWarnings=0`, `80` vias opened, DUT `POURED` SHA-256 **100% locked**). |
+| **TC2** | `fixtures/cybertrack-a4` (Apache-2.0, 4L L-shaped, 5.5 MB, 218 comps, 11,488 tracks) | `node dist/cli/index.js forge fixtures/cybertrack-a4 --out out/tc2 --profile ict --pogo P50 --untent-vias --patch-dut` | Exit `0`; `124.00×107.36 mm` (4L), **`108/158`** probes; **`108/108` (100% routed)**; **4 interior anti-bow support posts (`SP1–SP4`, min `4.80 mm >= 3.71 mm` screw courtyard)**; **`HV-adjacent-to-logic: false`**; real v4.1.126 loads **`215/215` 4L tracks (`L1:88, L2:24, L15:37, L16:66`)**, exports `.G1`/`.G2` Gerbers, SMT CPL & L-shaped `.GKO` (`50×D01 / 2×D02`, 5 dogbones), **`0` native DRC violations**; `--patch-dut` passes **Delta-0 gate** (`deltaErrors=0, deltaWarnings=0`, `80` vias opened, DUT `POURED` SHA-256 **100% locked**). |
 | **TC3** | Injected Track-Pad + Track-Via short + `PAD.layerId=15` + missing manifest | `npm test` (`tests/e2e.test.mjs`) | Caught with exact fault codes (`DRC_TRACK_PAD_CLEARANCE`, `DRC_TRACK_VIA_CLEARANCE`, `ILLEGAL_PAD_LAYER`, `MISSING_HIL_MANIFEST_FOR_POURED_PROOF`); closed-loop re-forge returns `0` faults. |
 | **TC4** | Malformed `.epcb2` (`fixtures/malformed-sample.epcb2`) + bad CLI flags (`--pogo P999`, `--profile=bogus`, `--untent-vias=true`, invalid `--heights`, 0-probe board) | `node dist/cli/index.js plan fixtures/malformed-sample.epcb2 --json` | Deterministic exit `3` with structured JSON (`FATAL_INPUT_ERROR` / `CLI_VALIDATION_ERROR`, zero uncaught crashes); 0-probe board reports `0%` coverage. |
 | **TC5** | Live `stdio` MCP (`StdioClientTransport` -> `dist/mcp/server.js`) | `node --test tests/mcp.test.mjs` | Annotated `dft_plan` / `dft_forge` / `dft_verify` (`readOnlyHint`), compact JSON, `bringup` + `ict`, auto-derived `minPitchMm`, and `isError: true` error handling. |
 | **TC6** | Watertight manifold 3D top press-plate CAD (`.dxf` / `.stl` / `.scad`) on TC1 (`3.0 mm`) & TC2 (`4.0 mm`) | `node --test tests/press-plate-web.test.mjs` | Verifies R12 `AC1009` DXF (4× Ø3.4 mm `MH1..MH4` `CIRCLE` entities + `RELIEF_WINDOW` layer), **watertight manifold STL** (`openEdges === 0`, `manifold: true`, exact `V-E+F = 2-2g` topology, zero `NaN`/`Infinity`, positive volume, exact facet count), and parametric OpenSCAD (`linear_extrude` + `MH1..MH4`) at `3.0 mm` (TC1) & `4.0 mm` (TC2). |
-| **TC7** | Direct `.zip` input (`docs/samples/ra6e2.zip`, `cybertrack-a4.zip`) + minified `134 KB` browser bundle (`docs/app/pogoforge-web.js`) parity & 11-file ZIP export | `node --test tests/press-plate-web.test.mjs` | CLI & SDK load `.zip` directly (`9/9` routed); minified browser bundle compiles `RA6E2` (`9/9`) & `CyberTrack-A4` (`4L`, `108/108`, `SP1–SP4`, `HV-Logic: false`, `0.000 mm` residual, `0` errors, watertight STL) in-memory; `buildFixtureZipBytes()` packs and verifies all **11 deliverables**. |
+| **TC7** | Direct `.zip` input (`docs/samples/ra6e2.zip`, `cybertrack-a4.zip`) + minified `135 KB` browser bundle (`docs/app/pogoforge-web.js`) parity & 11-file ZIP export | `node --test tests/press-plate-web.test.mjs` | CLI & SDK load `.zip` directly (`9/9` routed); minified browser bundle compiles `RA6E2` (`9/9`) & `CyberTrack-A4` (`4L`, `108/108`, `SP1–SP4`, `HV-Logic: false`, `0.000 mm` residual, `0` errors, watertight STL) in-memory; `buildFixtureZipBytes()` packs and verifies all **11 deliverables**. |
+| **TC8** | Hardware stackup, skewed multi-edge sizing (`allowSmdPads=true`), dual-side projection collision guard & underside M3 screw-head courtyard | `node --test tests/press-plate-web.test.mjs` | Pre-buckets skewed 110-pin edges before carrier sizing (`0` `MH1..MH4` collisions); dual-side mode guards carrier-XY overlap with `DUAL_SIDE_CLAMSHELL_NOTE`; enforces `>= 3.71 mm` P50 screw courtyard on `SP1–SP4` and exact working-height M-F brass standoff Z-stackup (`15.5 mm` / `13.5 mm`). |
 
 ### Corpus Fuzz Testing & Cloud Official Real-Engine CI
 - **Local & Remote Fuzzing**: `node scripts/fuzz-corpus.mjs` (5/5 bundled `.epcb2`) and `--fetch-remote` (19/19 real Apache-2.0/MIT `.epcb2` boards across 7 GitHub repos: `0` crashes, `0` DRC errors, `0.000 mm` residual).
 - **Drop-In `.mcp.json` & Agent Skill**: Shipped at [`.mcp.json`](.mcp.json) and [`skills/pogoforge/SKILL.md`](skills/pogoforge/SKILL.md).
-- **Cloud Real-Engine CI**: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `offline-test-and-demo` (Node 20/22, `build:web`, **11/11 tests**) AND `cloud-lceda-pro-verify` inside the real official **`EasyEDA / JLCEDA Pro v4.1.126.e878aa07`** Linux headless engine: Phase 1 `format validate` (`0 error / 0 warning` × 4 boards) + Phase 2 live `open --headless` / `invoke` asserting `2` boards, `100%` 4L track & via load, **`0` native `5 mil SAFE` DRC violations**, verified `.G1/.G2/.GKO` Gerbers, `.xlsx` BOMs, and official PNG renders ([Run #47797035034](https://github.com/XinOrigin/pogoforge/actions/runs/47797035034)).
+- **Cloud Real-Engine CI**: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `offline-test-and-demo` (Node 20/22, `build:web`, **12/12 tests**) AND `cloud-lceda-pro-verify` inside the real official **`EasyEDA / JLCEDA Pro v4.1.126.e878aa07`** Linux headless engine: Phase 1 `format validate` (`0 error / 0 warning` × 4 boards) + Phase 2 live `open --headless` / `invoke` asserting `2` boards, `100%` 4L track & via load, **`0` native `5 mil SAFE` DRC violations**, verified `.G1/.G2/.GKO` Gerbers, `.xlsx` BOMs, SMT CPLs, and official PNG renders ([CI Workflows](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml)).
 
 ---
 

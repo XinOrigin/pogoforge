@@ -235,16 +235,44 @@ export function buildCarrierLayout(
   const apronXMil = useFourEdges ? mmToMil(14) : mmToMil(10);
   const apronYMil = mmToMil(12);
 
-  // Ensure carrier width can accommodate top/bottom edge headers cleanly
-  const topCount = useFourEdges
-    ? Math.ceil(nProbes * 0.3)
-    : useTwoEdges
-      ? Math.ceil(nProbes / 2)
-      : nProbes;
-  const minWForHeaders = (topCount + 2) * pitch254Mil + mmToMil(14);
+  // Pre-bucket probes by edge in normalized DUT space BEFORE sizing carrierW / carrierH so skewed
+  // high-pin-count edges ALWAYS expand the board cleanly with >=10 mm corner clearance from MH1..MH4!
+  const preBuckets: Record<'TOP' | 'BOTTOM' | 'LEFT' | 'RIGHT', number[]> = {
+    TOP: [],
+    BOTTOM: [],
+    LEFT: [],
+    RIGHT: [],
+  };
+  const normDutCenterX = dutW / 2;
+  const normDutCenterY = dutH / 2;
+  probesList.forEach((p, idx) => {
+    const lx = p.probedSide === 'top' ? dutBBox.maxX - p.x : p.x - dutBBox.minX;
+    const ly = p.y - dutBBox.minY;
+    if (!useTwoEdges) {
+      preBuckets.BOTTOM.push(idx);
+    } else if (!useFourEdges) {
+      if (ly >= normDutCenterY) preBuckets.TOP.push(idx);
+      else preBuckets.BOTTOM.push(idx);
+    } else {
+      const dx = (lx - normDutCenterX) / Math.max(1, dutW);
+      const dy = (ly - normDutCenterY) / Math.max(1, dutH);
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        if (dy >= 0) preBuckets.TOP.push(idx);
+        else preBuckets.BOTTOM.push(idx);
+      } else {
+        if (dx >= 0) preBuckets.RIGHT.push(idx);
+        else preBuckets.LEFT.push(idx);
+      }
+    }
+  });
+
+  // Corner reserve: MH hole inset (4.5mm) + screw/standoff radius (3.2mm) + header overhang (1.3mm) + safety margin (1.5mm) = 10.5mm per end
+  const cornerReserveMil = mmToMil(10.5);
+  const maxHorizPins = Math.max(preBuckets.TOP.length, preBuckets.BOTTOM.length);
+  const maxVertPins = Math.max(preBuckets.LEFT.length, preBuckets.RIGHT.length);
+  const minWForHeaders = maxHorizPins > 0 ? (maxHorizPins - 1) * pitch254Mil + cornerReserveMil * 2 : 0;
+  const minHForHeaders = maxVertPins > 0 ? (maxVertPins - 1) * pitch254Mil + cornerReserveMil * 2 : 0;
   const carrierW = Math.max(dutW + apronXMil * 2, minWForHeaders);
-  const sideCount = useFourEdges ? Math.ceil((nProbes - topCount * 2) / 2) : 0;
-  const minHForHeaders = sideCount > 0 ? (sideCount + 2) * pitch254Mil + mmToMil(14) : 0;
   const carrierH = Math.max(dutH + apronYMil * 2, minHForHeaders);
 
   const apronOffsetXMil = (carrierW - dutW) / 2;
@@ -297,34 +325,13 @@ export function buildCarrierLayout(
     };
   });
 
-  // 3. Pin-swappable monotonic/angular header assignment along carrier apron edges
-  const cx = carrierW / 2;
-  const cy = carrierH / 2;
+  // 3. Populate edge header buckets directly from pre-bucketed indices (guarantees exact sizing match!)
   const buckets: Record<'TOP' | 'BOTTOM' | 'LEFT' | 'RIGHT', CarrierProbePad[]> = {
-    TOP: [],
-    BOTTOM: [],
-    LEFT: [],
-    RIGHT: [],
+    TOP: preBuckets.TOP.map((idx) => carrierProbes[idx]!),
+    BOTTOM: preBuckets.BOTTOM.map((idx) => carrierProbes[idx]!),
+    LEFT: preBuckets.LEFT.map((idx) => carrierProbes[idx]!),
+    RIGHT: preBuckets.RIGHT.map((idx) => carrierProbes[idx]!),
   };
-
-  for (const cp of carrierProbes) {
-    if (!useTwoEdges) {
-      buckets.BOTTOM.push(cp);
-    } else if (!useFourEdges) {
-      if (cp.y >= cy) buckets.TOP.push(cp);
-      else buckets.BOTTOM.push(cp);
-    } else {
-      const dx = (cp.x - cx) / Math.max(1, carrierW);
-      const dy = (cp.y - cy) / Math.max(1, carrierH);
-      if (Math.abs(dy) >= Math.abs(dx)) {
-        if (dy >= 0) buckets.TOP.push(cp);
-        else buckets.BOTTOM.push(cp);
-      } else {
-        if (dx >= 0) buckets.RIGHT.push(cp);
-        else buckets.LEFT.push(cp);
-      }
-    }
-  }
 
   // Sort pins along each edge:
   // - For bringup jigs, enforce hardware-safe functional grouping:
@@ -348,6 +355,7 @@ export function buildCarrierLayout(
     const sp = selectedProbeByRef.get(cp.probeRef);
     const cat = sp?.category ?? null;
     const u = cp.netName.toUpperCase();
+    if (isHighVoltageNet(cp.netName)) return [70, 0, u];
     if (cat === 'SWD_JTAG') {
       if (u.includes('SWDIO') || u.includes('TMS')) return [10, 0, u];
       if (u.includes('SWCLK') || u.includes('TCK')) return [10, 1, u];
@@ -875,11 +883,11 @@ export function buildCarrierLayout(
         break;
       }
 
-      // 8 planar directions (prefer X on even layers, Y on odd layers for HV structure)
+      // 8 planar directions (keep 2-cell board-edge margin >=0.54 mm > 0.25 mm edge DRC!)
       for (const [dc, dr, baseCost] of dirs) {
         const nc = c + dc;
         const nr = r + dr;
-        if (nc < 1 || nc >= cols - 1 || nr < 1 || nr >= rows - 1) continue;
+        if (nc < 2 || nc >= cols - 2 || nr < 2 || nr >= rows - 2) continue;
         const idx2d = nr * cols + nc;
         if (blocked[idx2d] === 1) continue;
         const occ = layerOcc[l * layerSize + idx2d]!;

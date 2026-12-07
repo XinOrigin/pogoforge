@@ -642,6 +642,7 @@ function placeSupportPosts(
   probes: SelectedProbe[],
   keepoutModel: KeepoutModel,
   totalForceKgf: number,
+  spec: PogoSpec,
 ): SupportPost[] {
   if (probes.length === 0) return [];
   const b = pcb.outlineBBox;
@@ -652,6 +653,8 @@ function placeSupportPosts(
 
   const maxPosts = Math.min(4, Math.max(1, Math.ceil(totalForceKgf / 1.8)));
   const stepMil = mmToMil(1.5); // Deterministic 1.5 mm fine grid catches real clear pockets on dense ICT boards!
+  // Underside M3 pan-head mounting screw has Ø5.5 mm head (r = 2.75 mm): enforce >=0.40 mm clearance to pogo pad!
+  const minScrewToProbeMm = 2.75 + spec.padDiameterMm / 2 + 0.4;
 
   const passes: Array<{
     minProbeClearMil: number;
@@ -661,16 +664,16 @@ function placeSupportPosts(
     diameterMm: number;
   }> = [
     {
-      minProbeClearMil: mmToMil(3.5),
+      minProbeClearMil: mmToMil(Math.max(4.0, minScrewToProbeMm)),
       minCompClearMil: mmToMil(2.5),
       edgeMarginMil: mmToMil(3.5),
       minPostSpacingMil: mmToMil(15.0),
       diameterMm: 3.0,
     },
     // Dense-board fallback (only triggers when Pass 1 finds 0 spots on high-force >= 2.0 kgf boards):
-    // still guarantees >=3.0 mm center-to-center from any probe pad (>=0.9 mm edge clearance to M3 Ø3.2 mm hole!)
+    // still strictly respects Ø5.5 mm underside M3 screw head + pogo pad + 0.40 mm clearance!
     {
-      minProbeClearMil: mmToMil(3.0),
+      minProbeClearMil: mmToMil(minScrewToProbeMm),
       minCompClearMil: mmToMil(1.6),
       edgeMarginMil: mmToMil(3.0),
       minPostSpacingMil: mmToMil(12.0),
@@ -809,16 +812,42 @@ export function solveDftPlan(
       options.mlccKeepoutMm ?? 2.5,
     );
     const topCands = collectCandidatesForSide(pcb, remaining, 'top', options, koTop, spec);
+    // Guard single-carrier dual projection: filter out top candidates whose mirrored carrier XY would collide
+    // with already-selected bottom probes (< spec.minPitchMm), preventing Pad-Pad shorts on single-carrier emission!
+    const minPitchMilDual = mmToMil(spec.minPitchMm);
+    const botCarrierPts = bot.selected.map((p) => ({ x: p.x - b.minX, y: p.y - b.minY }));
+    const filteredTopByNet = new Map<string, ProbeCandidate[]>();
+    const filteredTopBlocked = new Map(topCands.blockedReasons);
+    for (const [netName, cands] of topCands.byNet.entries()) {
+      const safe = cands.filter((c) => {
+        const mapped = { x: b.maxX - c.x, y: c.y - b.minY };
+        return !botCarrierPts.some((bp) => dist2D(mapped, bp) < minPitchMilDual);
+      });
+      if (safe.length > 0) {
+        filteredTopByNet.set(netName, safe);
+      } else {
+        filteredTopBlocked.set(netName, {
+          reason: 'PITCH_CONFLICT',
+          detail: `Top-side candidate(s) on ${netName} overlap bottom-side probes in projected single-carrier space (< ${spec.minPitchMm} mm)`,
+          seen: cands.length,
+        });
+      }
+    }
     const topRes = selectProbesGreedy2Opt(
       remaining,
-      topCands.byNet,
-      topCands.blockedReasons,
+      filteredTopByNet,
+      filteredTopBlocked,
       spec,
       boardCenterMil,
       ipcStackupMm,
       options.maxProbes ? Math.max(0, options.maxProbes - bot.selected.length) : undefined,
     );
     selectedSide = 'dual';
+    if (topRes.selected.length > 0) {
+      warnings.push(
+        `DUAL_SIDE_CLAMSHELL_NOTE: ${topRes.selected.length} top-side net(s) require a separate top clamshell probe plate for physical dual-side actuation; single-carrier projection enforces >=${spec.minPitchMm} mm cross-side pitch clearance`,
+      );
+    }
     probes = [...bot.selected, ...topRes.selected].map((p, idx) => ({
       ...p,
       probeIndex: idx + 1,
@@ -895,7 +924,7 @@ export function solveDftPlan(
     warnings.push(...pcb.stackup.notes);
   }
 
-  const supportPosts = placeSupportPosts(pcb, probes, keepoutModel, totalSpringForceKgf);
+  const supportPosts = placeSupportPosts(pcb, probes, keepoutModel, totalSpringForceKgf, spec);
   const coveragePct =
     targetNets.length > 0 ? round3((probes.length / targetNets.length) * 100) : 0;
 

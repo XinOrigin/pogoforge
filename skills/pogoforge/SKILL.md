@@ -9,7 +9,7 @@ description: >-
 
 # PogoForge (探针工坊) Agent Skill
 
-Turn any JLCEDA Pro (`.eprj3` / `.epcb2`) board into a 100% deterministic, JLCPCB-orderable **2-board FR4 Pogo-Pin Test & Bring-Up Fixture** (`carrier.epcb2` + 0-copper 1.6 mm FR4 true-polygon dogbone `guide_plate.epcb2`) plus BOM (with crown/conical tip split & hold-down clamp), executable Python HIL script (`openocd`/`pyocd`/`esptool` + CSV voltage/short checks), and zero-Chrome SVG/HTML microscope viewer.
+Turn any JLCEDA Pro (`.eprj3` / `.epcb2` / `.zip` / `.epro2` with `.epcb2`) board into a 100% deterministic, JLCPCB-orderable **3-layer electromechanical Pogo-Pin Test & Bring-Up Fixture** (`carrier.epcb2` + 0-copper 1.6 mm FR4 true-polygon dogbone `guide_plate.epcb2` + laser-cut/3D-printable `top_press_plate.dxf/.stl/.scad`) plus M-F standoff BOM (with crown/conical tip split & anti-bow support posts), executable Python HIL script (`openocd`/`pyocd`/`esptool` + powered/unpowered CSV gates), and zero-Chrome SVG/HTML microscope viewer.
 
 ## Workflow (Always Prefer Deterministic Tools Over Manual Coordinate Math)
 
@@ -19,7 +19,7 @@ Turn any JLCEDA Pro (`.eprj3` / `.epcb2`) board into a 100% deterministic, JLCPC
    - Inspect `plan.infeasible` certificates: populated SMD fillets (`UNSAFE_SMD_FILLET_BLOCKED`) and solder-mask tented vias (`TENTED_VIA_BLOCKED`) are blocked by default per IPC/NPI safety. Only enable `--untent-vias` or `--allow-smd-pads` after explaining the hardware tradeoff to the user.
 2. **Forge 2-Board `.eprj3` (`dft_forge` or CLI `forge`)**:
    - Emits `<out>/<name>-fixture/` containing `pcb/carrier.epcb2` (real embedded `FOOTPRINT`+`DEVICE`+`COMPONENT` with TOP_SILK outlines, Pin-1 markers, `RULE`/`LAYER_PHYS`/`PREFERENCE`, safe GND-guarded SWD/Power header pinout, and 2L/4L DRC-verified routing) and `pcb/guide_plate.epcb2` (0-copper 1.6 mm FR4 true-polygon locating cradle with inner `POLY(11, BOARD_OUTLINE)`, `+0.20 mm` slip-fit & `Ø2.0 mm` CNC circular-arc dogbones with `>= 2.5 mm` throat).
-   - Emits `fixture_bom.csv`, `probe_map.csv`, `fixture_test.py`, `hil_manifest.json`, and `microscope.html`.
+   - Emits `top_press_plate.dxf`, `top_press_plate.stl` (watertight manifold), `top_press_plate.scad`, `fixture_bom.csv`, `probe_map.csv`, `fixture_test.py`, `hil_manifest.json`, and `microscope.html`.
    - Leaves the DUT **read-only by default** (`POURED` SHA-256 locked).
 3. **Verify Independently (`dft_verify` or CLI `verify`)**:
    - Auto-derives `minPitchMm` from `hil_manifest.json` and confirms strict official MIT `validate-source.js` (`0` errors, `0` warnings), strict semantic/enum checks (`PAD.layerId ∈ {1,2,12}`), 6-check 2D geometric clearance DRC (`Track-Track`, `Track-Pad`, `Track-Via`, `Via-Pad`, `Via-Via`, `Pad-Pad`, `Board-Edge`), `0.000 mm` CAD mirror residual, and DUT `POURED` immutability.
