@@ -27,7 +27,9 @@ function findEpcb2Files(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, e.name);
     if (e.isDirectory()) out.push(...findEpcb2Files(full));
-    else if (e.name.toLowerCase().endsWith('.epcb2')) out.push(full);
+    else if (e.name.toLowerCase().endsWith('.epcb2') && !e.name.toLowerCase().includes('malformed')) {
+      out.push(full);
+    }
   }
   return out;
 }

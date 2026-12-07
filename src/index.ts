@@ -13,6 +13,7 @@ import { emitFixtureProject, type EmittedFixtureResult } from './patch/emitter.j
 import { renderInteractiveViewer } from './render/svg-viewer.js';
 import { buildCarrierLayout, type CarrierLayoutPlan } from './router/escape-router.js';
 import {
+  POGO_SPECS,
   solveDftPlan,
   type DftPlanResult,
   type DftProfile,
@@ -268,10 +269,13 @@ export function verifyFixture(
   const abs = path.resolve(fixtureDirOrParent);
   let fixtureDir = abs;
   if (!fs.existsSync(path.join(abs, 'pcb/carrier.epcb2'))) {
-    // Allow passing the parent output dir containing `<name>-fixture/`
-    const sub = fs
+    // Allow passing the parent output dir containing `<name>-fixture/` (sorted deterministically)
+    const entries = fs
       .readdirSync(abs, { withFileTypes: true })
-      .find((d) => d.isDirectory() && fs.existsSync(path.join(abs, d.name, 'pcb/carrier.epcb2')));
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const sub = entries.find(
+      (d) => d.isDirectory() && fs.existsSync(path.join(abs, d.name, 'pcb/carrier.epcb2')),
+    );
     if (sub) {
       fixtureDir = path.join(abs, sub.name);
     }
@@ -283,7 +287,10 @@ export function verifyFixture(
     throw new Error(`Fixture PCB files missing under ${fixtureDir} (expected pcb/carrier.epcb2 & pcb/guide_plate.epcb2)`);
   }
 
-  const manifestFile = fs.readdirSync(fixtureDir).find((f) => f.endsWith('.eprj3'));
+  const manifestFile = fs
+    .readdirSync(fixtureDir)
+    .sort((a, b) => a.localeCompare(b))
+    .find((f) => f.endsWith('.eprj3'));
   const manifestIssues: string[] = [];
   if (!manifestFile) {
     manifestIssues.push('MISSING_EPRJ3_MANIFEST');
@@ -301,6 +308,22 @@ export function verifyFixture(
     }
   }
 
+  interface HilManifestSummary {
+    dutPouredSha256?: string;
+    pogoSeries?: PogoSeries;
+    pogoMinPitchMm?: number;
+  }
+  const hilPath = path.join(path.dirname(fixtureDir), 'hil_manifest.json');
+  const probeMapPath = path.join(path.dirname(fixtureDir), 'probe_map.csv');
+  let hilData: HilManifestSummary | null = null;
+  if (fs.existsSync(hilPath)) {
+    try {
+      hilData = JSON.parse(fs.readFileSync(hilPath, 'utf8')) as HilManifestSummary;
+    } catch {
+      manifestIssues.push('INVALID_HIL_MANIFEST_JSON');
+    }
+  }
+
   const carrierPcb = parsePcbFile(carrierPath);
   const guidePcb = parsePcbFile(guidePath);
   const carrierGate = validatePcbDualGate(carrierPath, {
@@ -315,8 +338,13 @@ export function verifyFixture(
     checkDrc: false,
   });
 
-  // Check pairwise probe spacing on carrier PCB
-  const minPitchMm = options.minPitchMm ?? 1.27;
+  // Auto-derive minPitchMm from hil_manifest.json when caller does not specify --min-pitch
+  const derivedPitch =
+    hilData?.pogoMinPitchMm ??
+    (hilData?.pogoSeries && POGO_SPECS[hilData.pogoSeries]
+      ? POGO_SPECS[hilData.pogoSeries].minPitchMm
+      : 1.27);
+  const minPitchMm = options.minPitchMm ?? derivedPitch;
   const probePads = carrierPcb.pads.filter((p) => /^TP\d+$/.test(p.designator));
   const probeSpacingViolations: Array<{ probeA: string; probeB: string; distMm: number; minPitchMm: number }> = [];
   for (let i = 0; i < probePads.length; i++) {
@@ -332,42 +360,47 @@ export function verifyFixture(
 
   let dutPouredLocked: boolean | null = null;
   let roundTripResidualMm: number | null = null;
-  const hilPath = path.join(path.dirname(fixtureDir), 'hil_manifest.json');
-  const probeMapPath = path.join(path.dirname(fixtureDir), 'probe_map.csv');
 
-  // Independently measure actual carrier-disk XY residual against probe_map.csv (and DUT when provided)
+  // Independently measure actual carrier-disk XY residual against probe_map.csv by column header name
   if (fs.existsSync(probeMapPath)) {
-    const csvLines = fs.readFileSync(probeMapPath, 'utf8').trim().split(/\r?\n/).slice(1);
+    const rawLines = fs.readFileSync(probeMapPath, 'utf8').trim().split(/\r?\n/);
+    const header = (rawLines[0] ?? '').split(',');
+    const refIdx = header.indexOf('ProbeRef');
+    const cxIdx = header.indexOf('Carrier_X_mm');
+    const cyIdx = header.indexOf('Carrier_Y_mm');
+    const csvLines = rawLines.slice(1);
     const carrierPadByRef = new Map(probePads.map((p) => [p.designator, p]));
     let maxErrMm = 0;
     let checked = 0;
-    for (const line of csvLines) {
-      if (!line.trim()) continue;
-      const cols = line.split(',');
-      const ref = cols[0];
-      const expectedCxMm = Number(cols[10]);
-      const expectedCyMm = Number(cols[11]);
-      if (!ref || !Number.isFinite(expectedCxMm) || !Number.isFinite(expectedCyMm)) continue;
-      const diskPad = carrierPadByRef.get(ref);
-      if (!diskPad) {
-        maxErrMm = 999;
+    if (refIdx >= 0 && cxIdx >= 0 && cyIdx >= 0) {
+      for (const line of csvLines) {
+        if (!line.trim()) continue;
+        const cols = line.split(',');
+        const ref = cols[refIdx];
+        const expectedCxMm = Number(cols[cxIdx]);
+        const expectedCyMm = Number(cols[cyIdx]);
+        if (!ref || !Number.isFinite(expectedCxMm) || !Number.isFinite(expectedCyMm)) continue;
+        const diskPad = carrierPadByRef.get(ref);
+        if (!diskPad) {
+          maxErrMm = 999;
+          checked += 1;
+          break;
+        }
+        const err = Math.hypot(milToMm(diskPad.x) - expectedCxMm, milToMm(diskPad.y) - expectedCyMm);
+        if (err > maxErrMm) maxErrMm = err;
         checked += 1;
-        break;
       }
-      const err = Math.hypot(milToMm(diskPad.x) - expectedCxMm, milToMm(diskPad.y) - expectedCyMm);
-      if (err > maxErrMm) maxErrMm = err;
-      checked += 1;
     }
     if (checked > 0) roundTripResidualMm = round3(maxErrMm);
   }
 
   if (options.dutPath) {
     const { pcb: dutPcb } = loadAndCheckDut(options.dutPath);
-    if (fs.existsSync(hilPath)) {
-      const hil = JSON.parse(fs.readFileSync(hilPath, 'utf8')) as { dutPouredSha256?: string };
-      dutPouredLocked = hil.dutPouredSha256 === dutPcb.pouredSha256;
+    if (hilData?.dutPouredSha256) {
+      dutPouredLocked = hilData.dutPouredSha256 === dutPcb.pouredSha256;
     } else {
-      dutPouredLocked = true;
+      dutPouredLocked = false;
+      manifestIssues.push('MISSING_HIL_MANIFEST_FOR_POURED_PROOF');
     }
   }
 
@@ -379,7 +412,7 @@ export function verifyFixture(
     ...guidePlateGate.official.problems.filter((p) => p.severity === 'error').map((p) => p.code),
     ...guidePlateGate.semanticIssues.filter((i) => i.severity === 'error').map((i) => i.code),
     ...(probeSpacingViolations.length > 0 ? ['PROBE_PITCH_VIOLATION'] : []),
-    ...(roundTripResidualMm !== null && roundTripResidualMm > 0.005 ? ['REGISTRATION_RESIDUAL_EXCEEDED'] : []),
+    ...(roundTripResidualMm !== null && roundTripResidualMm > 0.002 ? ['REGISTRATION_RESIDUAL_EXCEEDED'] : []),
     ...(dutPouredLocked === false ? ['DUT_POURED_SHA256_MISMATCH'] : []),
   ];
 
@@ -388,7 +421,7 @@ export function verifyFixture(
     carrierGate.ok &&
     guidePlateGate.ok &&
     probeSpacingViolations.length === 0 &&
-    (roundTripResidualMm === null || roundTripResidualMm <= 0.005) &&
+    (roundTripResidualMm === null || roundTripResidualMm <= 0.002) &&
     dutPouredLocked !== false;
 
   return {

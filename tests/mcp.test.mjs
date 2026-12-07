@@ -10,7 +10,7 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const MCP_SERVER = path.join(ROOT, 'dist/mcp/server.js');
 const RA6E2_DIR = path.join(ROOT, 'fixtures/ra6e2');
 
-test('TC5 — Live stdio MCP Server exposes dft_plan, dft_forge, dft_verify and completes full closed loop', async () => {
+test('TC5 — Live stdio MCP Server exposes annotated tools, auto-pitch verify, ICT plan, and error handling', async () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'pogoforge-mcp-'));
   const transport = new StdioClientTransport({
     command: process.execPath,
@@ -24,31 +24,61 @@ test('TC5 — Live stdio MCP Server exposes dft_plan, dft_forge, dft_verify and 
     const names = tools.tools.map((t) => t.name).sort();
     assert.deepEqual(names, ['dft_forge', 'dft_plan', 'dft_verify']);
 
+    // Verify tool annotations & parameter descriptions
+    const planTool = tools.tools.find((t) => t.name === 'dft_plan');
+    const forgeTool = tools.tools.find((t) => t.name === 'dft_forge');
+    assert.equal(planTool?.annotations?.readOnlyHint, true);
+    assert.ok(forgeTool?.inputSchema?.properties?.pogo?.description, 'dft_forge.pogo must carry description');
+
+    // Bringup plan (compact single-line JSON)
     const planCall = await client.callTool({
       name: 'dft_plan',
       arguments: { inputPath: RA6E2_DIR, profile: 'bringup', side: 'auto', pogo: 'P75' },
     });
+    assert.equal(planCall.isError, undefined);
+    assert.ok(!planCall.content[0].text.includes('\n  '), 'MCP payload must be compact JSON without indent bloat');
     const planPayload = JSON.parse(planCall.content[0].text);
     assert.equal(planPayload.ok, true);
     assert.ok(planPayload.plan.probedNetsCount >= 9);
 
+    // ICT plan on RA6E2
+    const ictPlanCall = await client.callTool({
+      name: 'dft_plan',
+      arguments: { inputPath: RA6E2_DIR, profile: 'ict', side: 'auto', pogo: 'P50', untentVias: true },
+    });
+    const ictPayload = JSON.parse(ictPlanCall.content[0].text);
+    assert.equal(ictPayload.ok, true);
+    assert.equal(ictPayload.plan.profile, 'ict');
+    assert.ok(ictPayload.plan.probedNetsCount >= 12);
+
+    // Forge bringup fixture
     const forgeCall = await client.callTool({
       name: 'dft_forge',
       arguments: { inputPath: RA6E2_DIR, outputDir: out, profile: 'bringup', side: 'auto', pogo: 'P75' },
     });
     const forgePayload = JSON.parse(forgeCall.content[0].text);
     assert.equal(forgePayload.ok, true);
+    assert.equal(forgePayload.hvAdjacentToLogic, false);
+    assert.ok(forgePayload.minDogboneThroatMm >= 2.2);
     assert.equal(forgePayload.roundTripMaxResidualMm, 0);
     assert.equal(forgePayload.carrierGateOk, true);
     assert.equal(forgePayload.guidePlateGateOk, true);
 
+    // Verify WITHOUT minPitchMm (must auto-derive 1.91mm from hil_manifest.json!)
     const verifyCall = await client.callTool({
       name: 'dft_verify',
-      arguments: { fixtureDir: out, dutPath: RA6E2_DIR, minPitchMm: 1.91 },
+      arguments: { fixtureDir: out, dutPath: RA6E2_DIR },
     });
     const verifyPayload = JSON.parse(verifyCall.content[0].text);
     assert.equal(verifyPayload.ok, true);
     assert.equal(verifyPayload.faultCodes.length, 0);
+
+    // Malformed input returns isError: true cleanly without crashing server
+    const errCall = await client.callTool({
+      name: 'dft_plan',
+      arguments: { inputPath: path.join(ROOT, 'fixtures/malformed-sample.epcb2') },
+    });
+    assert.equal(errCall.isError, true);
   } finally {
     await client.close();
     fs.rmSync(out, { recursive: true, force: true });

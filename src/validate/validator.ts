@@ -410,7 +410,27 @@ export function runGeometricDrc(
     }
   }
 
-  // 3. Via-to-Pad and Via-to-Via clearance
+  // 3. Track-to-Via clearance (vias pierce ALL copper layers!)
+  for (const t of pcb.tracks) {
+    const a1: Point2D = { x: t.x1, y: t.y1 };
+    const a2: Point2D = { x: t.x2, y: t.y2 };
+    for (const v of pcb.vias) {
+      if (t.netName && v.netName && t.netName === v.netName) continue;
+      const req = t.width / 2 + v.viaDiameter / 2 + minClearMil - tolMil;
+      const d = pointToSegmentDist({ x: v.x, y: v.y }, a1, a2);
+      if (d < req) {
+        issues.push({
+          gate: 'geometric-drc',
+          severity: 'error',
+          code: 'DRC_TRACK_VIA_CLEARANCE',
+          message: `Layer ${t.layerId} track ${t.id} (${t.netName}) collides with via ${v.id} (${v.netName}): gap=${milToMm(d - t.width / 2 - v.viaDiameter / 2).toFixed(3)} mm < ${minClearanceMm} mm`,
+          atomId: t.id,
+        });
+      }
+    }
+  }
+
+  // 4. Via-to-Pad and Via-to-Via clearance
   for (let i = 0; i < pcb.vias.length; i++) {
     const v = pcb.vias[i]!;
     const vp: Point2D = { x: v.x, y: v.y };
@@ -438,6 +458,69 @@ export function runGeometricDrc(
           severity: 'error',
           code: 'DRC_VIA_VIA_CLEARANCE',
           message: `Via ${v.id} (${v.netName}) collides with via ${v2.id} (${v2.netName})`,
+          atomId: v.id,
+        });
+      }
+    }
+  }
+
+  // 5. Foreign-net Pad-to-Pad clearance on shared copper layers (MULTI pierces all layers)
+  for (let i = 0; i < pcb.pads.length; i++) {
+    const p1 = pcb.pads[i]!;
+    const r1 = Math.max(p1.width, p1.height) / 2;
+    for (let j = i + 1; j < pcb.pads.length; j++) {
+      const p2 = pcb.pads[j]!;
+      if (p1.layerId !== LAYER.MULTI && p2.layerId !== LAYER.MULTI && p1.layerId !== p2.layerId) {
+        continue;
+      }
+      if (p1.netName && p2.netName && p1.netName === p2.netName) continue;
+      const r2 = Math.max(p2.width, p2.height) / 2;
+      const req = r1 + r2 + (p1.plated || p2.plated ? minClearMil : 0) - tolMil;
+      const d = dist2D({ x: p1.x, y: p1.y }, { x: p2.x, y: p2.y });
+      if (d < req) {
+        issues.push({
+          gate: 'geometric-drc',
+          severity: 'error',
+          code: 'DRC_PAD_PAD_CLEARANCE',
+          message: `Pad ${p1.designator}.${p1.padNum} (${p1.netName || 'NPTH'}) collides with pad ${p2.designator}.${p2.padNum} (${p2.netName || 'NPTH'}): gap=${milToMm(d - r1 - r2).toFixed(3)} mm < ${minClearanceMm} mm`,
+          atomId: p1.id,
+        });
+      }
+    }
+  }
+
+  // 6. Copper-to-Board-Edge clearance (>= 0.25 mm from outer board bbox)
+  const edgeClearMil = 0.25 / 0.0254 - tolMil;
+  const ob = pcb.outlineBBox;
+  if (ob.maxX > ob.minX && ob.maxY > ob.minY) {
+    for (const t of pcb.tracks) {
+      const hw = t.width / 2;
+      const pts: Point2D[] = [
+        { x: t.x1, y: t.y1 },
+        { x: t.x2, y: t.y2 },
+      ];
+      for (const pt of pts) {
+        const margin = Math.min(pt.x - ob.minX, ob.maxX - pt.x, pt.y - ob.minY, ob.maxY - pt.y) - hw;
+        if (margin < edgeClearMil) {
+          issues.push({
+            gate: 'geometric-drc',
+            severity: 'error',
+            code: 'DRC_BOARD_EDGE_CLEARANCE',
+            message: `Track ${t.id} (${t.netName}) violates >=0.25 mm board-edge clearance (${milToMm(margin).toFixed(3)} mm)`,
+            atomId: t.id,
+          });
+          break;
+        }
+      }
+    }
+    for (const v of pcb.vias) {
+      const margin = Math.min(v.x - ob.minX, ob.maxX - v.x, v.y - ob.minY, ob.maxY - v.y) - v.viaDiameter / 2;
+      if (margin < edgeClearMil) {
+        issues.push({
+          gate: 'geometric-drc',
+          severity: 'error',
+          code: 'DRC_BOARD_EDGE_CLEARANCE',
+          message: `Via ${v.id} (${v.netName}) violates >=0.25 mm board-edge clearance (${milToMm(margin).toFixed(3)} mm)`,
           atomId: v.id,
         });
       }

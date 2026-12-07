@@ -5,6 +5,7 @@ import { formatCrdtLine, getLiveAtoms, serializeCrdtLines, sha256Hex } from '../
 import {
   carrierToDutWorld,
   dist2D,
+  mapDutToCarrier,
   milToMm,
   mmToMil,
   round3,
@@ -37,6 +38,10 @@ export interface EmittedFixtureResult {
     cavityHeightMm: number;
     slipFitMm: number;
     dogboneDiameterMm: number;
+    minDogboneThroatMm: number;
+    dogboneCornerCount: number;
+    cavityShape: 'TRUE_POLYGON' | 'RECTANGULAR_FALLBACK';
+    cavityVerticesMil: Point2D[];
     guideHoles: number;
   };
   pouredImmutabilityReceipt: {
@@ -178,62 +183,445 @@ function makeAttrPayload(
   };
 }
 
+function makeSilkLineRec(
+  ticket: number,
+  id: string,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  widthMil = 6,
+): { outer: CrdtEnvelope; inner: Record<string, unknown> } {
+  return {
+    outer: { type: 'LINE', ticket, id },
+    inner: {
+      groupId: 0,
+      layerId: LAYER.TOP_SILK,
+      locked: false,
+      zIndex: 0,
+      netName: '',
+      startX: round3(x1),
+      startY: round3(y1),
+      endX: round3(x2),
+      endY: round3(y2),
+      width: round3(widthMil),
+    },
+  };
+}
+
+function makeCircleSilkLines(
+  startTicket: number,
+  idPrefix: string,
+  radiusMil: number,
+  segments = 16,
+  widthMil = 6,
+): Array<{ outer: CrdtEnvelope; inner: Record<string, unknown> }> {
+  const out: Array<{ outer: CrdtEnvelope; inner: Record<string, unknown> }> = [];
+  for (let i = 0; i < segments; i++) {
+    const a1 = (i / segments) * Math.PI * 2;
+    const a2 = ((i + 1) / segments) * Math.PI * 2;
+    out.push(
+      makeSilkLineRec(
+        startTicket + i,
+        `${idPrefix}${i + 1}`,
+        Math.cos(a1) * radiusMil,
+        Math.sin(a1) * radiusMil,
+        Math.cos(a2) * radiusMil,
+        Math.sin(a2) * radiusMil,
+        widthMil,
+      ),
+    );
+  }
+  return out;
+}
+
+function appendStandardPcbSingletons(
+  lines: Array<{ outer: CrdtEnvelope; inner: Record<string, unknown> | null }>,
+  startTicket: number,
+  layerCount: 2 | 4,
+  traceWidthMil: number,
+  clearanceMil: number,
+): number {
+  let tk = startTicket;
+  // Standard full layer table matching JLCEDA Pro v4.1.126 (including solder/paste/assembly/document)
+  lines.push(makeLayerRec(tk++, LAYER.TOP, 'TOP', 'Top Layer', '#ff0000', '#7f0000'));
+  lines.push(makeLayerRec(tk++, LAYER.BOTTOM, 'BOTTOM', 'Bottom Layer', '#0000ff', '#00007f'));
+  if (layerCount === 4) {
+    lines.push(makeLayerRec(tk++, LAYER.INNER1, 'INNER', 'Inner1', '#c89b00', '#644d00'));
+    lines.push(makeLayerRec(tk++, LAYER.INNER2, 'INNER', 'Inner2', '#00a050', '#005028'));
+  }
+  lines.push(makeLayerRec(tk++, LAYER.TOP_SILK, 'TOP_SILK', 'Top Silkscreen Layer', '#ffcc00', '#7f6600'));
+  lines.push(makeLayerRec(tk++, LAYER.BOTTOM_SILK, 'BOT_SILK', 'Bottom Silkscreen Layer', '#66cc33', '#336619'));
+  lines.push(makeLayerRec(tk++, LAYER.TOP_SOLDER_MASK, 'TOP_SOLDER_MASK', 'Top Solder Mask Layer', '#800080', '#400040'));
+  lines.push(makeLayerRec(tk++, LAYER.BOTTOM_SOLDER_MASK, 'BOT_SOLDER_MASK', 'Bottom Solder Mask Layer', '#aa00ff', '#55007f'));
+  lines.push(makeLayerRec(tk++, LAYER.TOP_PASTE, 'TOP_PASTE_MASK', 'Top Paste Mask Layer', '#808080', '#404040'));
+  lines.push(makeLayerRec(tk++, LAYER.BOTTOM_PASTE, 'BOT_PASTE_MASK', 'Bottom Paste Mask Layer', '#800000', '#400000'));
+  lines.push(makeLayerRec(tk++, LAYER.TOP_ASSEMBLY, 'TOP_ASSEMBLY', 'Top Assembly Layer', '#33cc99', '#19664c'));
+  lines.push(makeLayerRec(tk++, LAYER.BOTTOM_ASSEMBLY, 'BOT_ASSEMBLY', 'Bottom Assembly Layer', '#5555ff', '#2a2a7f'));
+  lines.push(makeLayerRec(tk++, LAYER.DOCUMENT, 'DOCUMENT', 'Document Layer', '#ffffff', '#7f7f7f'));
+  lines.push(makeLayerRec(tk++, LAYER.OUTLINE, 'OUTLINE', 'Board Outline Layer', '#ff00ff', '#7f007f'));
+  lines.push(makeLayerRec(tk++, LAYER.MULTI, 'MULTI', 'Multi-Layer', '#c0c0c0', '#606060'));
+
+  // Standard PREFERENCE singleton matching real JLCEDA Pro v4.1.126 PCB streams
+  lines.push({
+    outer: { type: 'PREFERENCE', ticket: tk++, id: 'PREFERENCE' },
+    inner: {
+      startTrackWidthFollowLast: false,
+      lastTrackWidth: round3(traceWidthMil),
+      startViaSizeFollowLast: false,
+      lastViaInnerDiameter: 12,
+      lastViaDiameter: 24,
+      snap: true,
+      routingMode: 'SURROUND',
+      routingCorner: 'L45',
+      removeLoop: true,
+      rotatingObject: false,
+      trackFollow: false,
+      stretchTrackMinCorner: 1,
+      preferenceConfig: null,
+      realTimeUpdateUnusedLayers: false,
+      unusedPadRange: 'VIA',
+      pushVia: 'OPTIMIZA_OPEN',
+      pathOptimization4BePushed: 'SINGLE',
+      currentPathOptimization4BePushed: 'OPTIMIZA_WEAK',
+      removeCircuitsContainingVias: true,
+      removeAntenna: true,
+    },
+  });
+
+  // Physical FR4 1.6mm stackup (LAYER_PHYS) for 2L or 4L carrier / FR4 locating plate
+  const physRows: Array<[number, string | null, number, number | null, number | null, number]> =
+    layerCount === 4
+      ? [
+          [LAYER.TOP_SILK, null, 0, null, null, 1],
+          [LAYER.TOP_PASTE, null, 0, null, null, 2],
+          [LAYER.TOP_SOLDER_MASK, '', 0.394, 3.3, 0.02, 3],
+          [LAYER.TOP, null, 1.379, null, null, 4],
+          [361, 'FR4', 8.268, 4.5, 0.02, 5],
+          [LAYER.INNER1, null, 0.689, null, null, 6],
+          [362, 'FR4', 41.929, 4.5, 0.02, 7],
+          [LAYER.INNER2, null, 0.689, null, null, 8],
+          [363, 'FR4', 8.268, 4.5, 0.02, 9],
+          [LAYER.BOTTOM, null, 1.379, null, null, 10],
+          [LAYER.BOTTOM_SOLDER_MASK, '', 0.394, 3.3, 0.02, 11],
+          [LAYER.BOTTOM_PASTE, null, 0, null, null, 12],
+          [LAYER.BOTTOM_SILK, null, 0, null, null, 13],
+        ]
+      : [
+          [LAYER.TOP_SILK, null, 0, null, null, 1],
+          [LAYER.TOP_PASTE, null, 0, null, null, 2],
+          [LAYER.TOP_SOLDER_MASK, '', 0.394, 3.3, 0.02, 3],
+          [LAYER.TOP, null, 1.379, null, null, 4],
+          [LAYER.SUBSTRATE1, 'FR4', 59.449, 4.5, 0.02, 5],
+          [LAYER.BOTTOM, null, 1.379, null, null, 6],
+          [LAYER.BOTTOM_SOLDER_MASK, '', 0.394, 3.3, 0.02, 7],
+          [LAYER.BOTTOM_PASTE, null, 0, null, null, 8],
+          [LAYER.BOTTOM_SILK, null, 0, null, null, 9],
+        ];
+  for (const [lid, material, thickness, permittivity, lossTangent, zIndex] of physRows) {
+    lines.push({
+      outer: { type: 'LAYER_PHYS', ticket: tk++, id: JSON.stringify(['LAYER_PHYS', lid]) },
+      inner: {
+        material,
+        thickness,
+        permittivity,
+        lossTangent,
+        isKeepIsland: true,
+        zIndex,
+      },
+    });
+  }
+
+  // Standard DRC RULE singletons matching real JLCEDA Pro fixtures
+  lines.push({
+    outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'OTHER', 'otherClearance']) },
+    inner: {
+      ruleState: 'DEFAULT',
+      ruleContext: {
+        unit: 'mil',
+        deviceClearance: 0,
+        thru2SmdClearance: 0,
+        holeClearance: round3(Math.max(clearanceMil, 10)),
+      },
+    },
+  });
+  lines.push({
+    outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'TRACK', 'copperThickness1oz']) },
+    inner: {
+      ruleState: 'DEFAULT',
+      ruleContext: {
+        unit: 'mil',
+        track: {
+          isOpen: true,
+          content: [{ layerId: 1, stroMin: 5, stroDef: round3(traceWidthMil), stroMax: 100 }],
+        },
+      },
+    },
+  });
+  lines.push({
+    outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'SOLDER', 'solderMaskExpansion']) },
+    inner: {
+      ruleState: 'DEFAULT',
+      ruleContext: {
+        unit: 'mil',
+        padTopExpan: 2,
+        padBotExpan: 2,
+        viaTopExpan: -1000,
+        viaBotExpan: -1000,
+        testPointTopExpan: 2,
+        testPointBotExpan: 2,
+      },
+    },
+  });
+
+  return tk;
+}
+
 function makeRectOutlinePath1D(w: number, h: number): (number | string)[] {
   const rw = round3(w);
   const rh = round3(h);
   return [0, 0, 'L', rw, 0, rw, rh, 0, rh, 0, 0];
 }
 
-/**
- * Generate a CNC-machinable interior DUT cavity polygon with `+0.20 mm` slip-fit clearance
- * AND `Ø2.0 mm` endmill dogbone corner reliefs (verified by R06 & A2: emitted as 2D `FILL(layerId: 12, fillStyle: "SOLID", width: 0)`!).
- */
-function makeDogboneCavityPath2D(
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-  dogboneRadiusMil: number,
-): Array<(number | string)[]> {
-  // Diagonal dogbone notch depth so a Ø2.0 mm router bit clears sharp 90° PCB corners cleanly
-  const r = dogboneRadiusMil;
-  const d = r * Math.SQRT1_2; // projection along X/Y
-  const s = r * 1.15;
-
-  const pts: Point2D[] = [
-    // Bottom-left corner relief
-    { x: x0 + s, y: y0 },
-    // Bottom edge -> bottom-right corner relief
-    { x: x1 - s, y: y0 },
-    { x: x1 - d * 0.4, y: y0 - d },
-    { x: x1 + d, y: y0 - d },
-    { x: x1 + d, y: y0 + d * 0.4 },
-    { x: x1, y: y0 + s },
-    // Right edge -> top-right corner relief
-    { x: x1, y: y1 - s },
-    { x: x1 + d, y: y1 - d * 0.4 },
-    { x: x1 + d, y: y1 + d },
-    { x: x1 - d * 0.4, y: y1 + d },
-    { x: x1 - s, y: y1 },
-    // Top edge -> top-left corner relief
-    { x: x0 + s, y: y1 },
-    { x: x0 + d * 0.4, y: y1 + d },
-    { x: x0 - d, y: y1 + d },
-    { x: x0 - d, y: y1 - d * 0.4 },
-    { x: x0, y: y1 - s },
-    // Left edge -> close bottom-left relief
-    { x: x0, y: y0 + s },
-    { x: x0 - d, y: y0 + d * 0.4 },
-    { x: x0 - d, y: y0 - d },
-    { x: x0 + d * 0.4, y: y0 - d },
-    { x: x0 + s, y: y0 },
-  ];
-
-  const subpath: (number | string)[] = [round3(pts[0]!.x), round3(pts[0]!.y), 'L'];
-  for (let i = 1; i < pts.length; i++) {
-    subpath.push(round3(pts[i]!.x), round3(pts[i]!.y));
+function polygonSignedArea(pts: Point2D[]): number {
+  let area = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i]!;
+    const b = pts[(i + 1) % pts.length]!;
+    area += a.x * b.y - b.x * a.y;
   }
-  return [subpath];
+  return area / 2;
+}
+
+function cleanPolygonVertices(raw: Point2D[]): Point2D[] {
+  const dedup: Point2D[] = [];
+  for (const pt of raw) {
+    const prev = dedup[dedup.length - 1];
+    if (!prev || dist2D(prev, pt) > 0.5) {
+      dedup.push({ x: pt.x, y: pt.y });
+    }
+  }
+  if (dedup.length > 1 && dist2D(dedup[0]!, dedup[dedup.length - 1]!) <= 0.5) {
+    dedup.pop();
+  }
+  // Remove collinear intermediate vertices
+  const simp: Point2D[] = [];
+  const n = dedup.length;
+  for (let i = 0; i < n; i++) {
+    const prev = dedup[(i - 1 + n) % n]!;
+    const curr = dedup[i]!;
+    const next = dedup[(i + 1) % n]!;
+    const v1x = curr.x - prev.x;
+    const v1y = curr.y - prev.y;
+    const v2x = next.x - curr.x;
+    const v2y = next.y - curr.y;
+    const l1 = Math.hypot(v1x, v1y);
+    const l2 = Math.hypot(v2x, v2y);
+    if (l1 < 0.5 || l2 < 0.5) continue;
+    const crossNorm = Math.abs(v1x * v2y - v1y * v2x) / (l1 * l2);
+    if (crossNorm > 1e-3) {
+      simp.push(curr);
+    }
+  }
+  return simp;
+}
+
+function offsetCcwPolygonOutward(ccwPts: Point2D[], offsetMil: number): Point2D[] | null {
+  const n = ccwPts.length;
+  if (n < 3) return null;
+  const out: Point2D[] = [];
+  for (let i = 0; i < n; i++) {
+    const pPrev = ccwPts[(i - 1 + n) % n]!;
+    const pCurr = ccwPts[i]!;
+    const pNext = ccwPts[(i + 1) % n]!;
+
+    const e1x = pCurr.x - pPrev.x;
+    const e1y = pCurr.y - pPrev.y;
+    const l1 = Math.hypot(e1x, e1y);
+    const e2x = pNext.x - pCurr.x;
+    const e2y = pNext.y - pCurr.y;
+    const l2 = Math.hypot(e2x, e2y);
+    if (l1 < 1 || l2 < 1) return null;
+
+    // Outward unit normal for CCW edge (dx, dy) is (dy/l, -dx/l)
+    const n1x = e1y / l1;
+    const n1y = -e1x / l1;
+    const n2x = e2y / l2;
+    const n2y = -e2x / l2;
+
+    // Intersect offset line 1 (passing through pCurr + n1*off, dir e1) and offset line 2 (pCurr + n2*off, dir e2)
+    const ax = pCurr.x + n1x * offsetMil;
+    const ay = pCurr.y + n1y * offsetMil;
+    const bx = pCurr.x + n2x * offsetMil;
+    const by = pCurr.y + n2y * offsetMil;
+
+    const d1x = e1x / l1;
+    const d1y = e1y / l1;
+    const d2x = e2x / l2;
+    const d2y = e2y / l2;
+
+    const det = d1x * d2y - d1y * d2x;
+    if (Math.abs(det) < 1e-3) {
+      out.push({ x: ax, y: ay });
+      continue;
+    }
+    const rx = bx - ax;
+    const ry = by - ay;
+    const t = (rx * d2y - ry * d2x) / det;
+    const ix = ax + d1x * t;
+    const iy = ay + d1y * t;
+    // Miter guard against degenerate spikes
+    if (dist2D({ x: ix, y: iy }, pCurr) > offsetMil * 4.5) {
+      return null;
+    }
+    out.push({ x: ix, y: iy });
+  }
+  return out;
+}
+
+/**
+ * Build a CNC-machinable interior DUT locating cavity matching the TRUE DUT polygon (including L-shaped
+ * poka-yoke boards like CyberTrack-A4!) with `+0.20 mm` slip-fit clearance AND `Ø2.0 mm` endmill circular-arc
+ * dogbone corner reliefs (`throat = 2.546 mm >= 2.2 mm`, arc `Ø2.683 mm > Ø2.0 mm`, corner overcut `0.493 mm`).
+ */
+export function buildGuidePlateCavityPolygon(opts: {
+  dutOutlinePoly: Point2D[];
+  dutBBoxMil: { minX: number; minY: number; maxX: number; maxY: number };
+  boardSide: 'bottom' | 'top';
+  apronOffsetXMil: number;
+  apronOffsetYMil: number;
+  slipFitMm: number;
+  endmillDiamMm: number;
+}): {
+  verticesMil: Point2D[];
+  path1D: (number | string)[];
+  minDogboneThroatMm: number;
+  dogboneCornerCount: number;
+  cavityShape: 'TRUE_POLYGON' | 'RECTANGULAR_FALLBACK';
+  cavityWidthMm: number;
+  cavityHeightMm: number;
+} {
+  const slipMil = mmToMil(opts.slipFitMm);
+  const dutW = opts.dutBBoxMil.maxX - opts.dutBBoxMil.minX;
+  const dutH = opts.dutBBoxMil.maxY - opts.dutBBoxMil.minY;
+
+  let cavityShape: 'TRUE_POLYGON' | 'RECTANGULAR_FALLBACK' = 'RECTANGULAR_FALLBACK';
+  let baseCcw: Point2D[] | null = null;
+
+  if (opts.dutOutlinePoly.length >= 3) {
+    const mapped = opts.dutOutlinePoly.map((pt) =>
+      mapDutToCarrier(pt, opts.dutBBoxMil, opts.boardSide, opts.apronOffsetXMil, opts.apronOffsetYMil),
+    );
+    const cleaned = cleanPolygonVertices(mapped);
+    if (cleaned.length >= 3 && Math.abs(polygonSignedArea(cleaned)) > 100) {
+      if (polygonSignedArea(cleaned) < 0) cleaned.reverse();
+      const offset = offsetCcwPolygonOutward(cleaned, slipMil);
+      if (offset && offset.length >= 3 && polygonSignedArea(offset) > 100) {
+        baseCcw = offset;
+        cavityShape = 'TRUE_POLYGON';
+      }
+    }
+  }
+
+  if (!baseCcw) {
+    const x0 = opts.apronOffsetXMil - slipMil;
+    const y0 = opts.apronOffsetYMil - slipMil;
+    const x1 = opts.apronOffsetXMil + dutW + slipMil;
+    const y1 = opts.apronOffsetYMil + dutH + slipMil;
+    baseCcw = [
+      { x: x0, y: y0 },
+      { x: x1, y: y0 },
+      { x: x1, y: y1 },
+      { x: x0, y: y1 },
+    ];
+  }
+
+  // Insert true circular-arc CNC dogbone reliefs at every convex ~90° corner:
+  // Setback s = 0.90 * D_mill (1.80 mm for Ø2.0 mm mill) => throat width = s * sqrt(2) = 2.546 mm >= 2.2 mm!
+  // Arc center C = V + (u1 + u2) * (s / 3) => pocket radius R = 1.342 mm (Ø2.683 mm > Ø2.0 mm), corner overcut = 0.493 mm!
+  const setbackMil = mmToMil(opts.endmillDiamMm * 0.9);
+  const minEdgeLenForDogbone = setbackMil * 2 + mmToMil(0.5);
+  const finalPts: Point2D[] = [];
+  let minThroatMil = Infinity;
+  let dogboneCornerCount = 0;
+
+  const n = baseCcw.length;
+  for (let i = 0; i < n; i++) {
+    const prev = baseCcw[(i - 1 + n) % n]!;
+    const v = baseCcw[i]!;
+    const next = baseCcw[(i + 1) % n]!;
+
+    const eInX = v.x - prev.x;
+    const eInY = v.y - prev.y;
+    const eOutX = next.x - v.x;
+    const eOutY = next.y - v.y;
+    const lIn = Math.hypot(eInX, eInY);
+    const lOut = Math.hypot(eOutX, eOutY);
+    const cross = eInX * eOutY - eInY * eOutX;
+
+    // Only convex interior corners (cross > 0 in CCW polygon) need CNC dogbone relief;
+    // concave reflex corners (cross < 0, e.g. L-shape step) are naturally milled from outside!
+    const u1x = (prev.x - v.x) / Math.max(1e-6, lIn);
+    const u1y = (prev.y - v.y) / Math.max(1e-6, lIn);
+    const u2x = (next.x - v.x) / Math.max(1e-6, lOut);
+    const u2y = (next.y - v.y) / Math.max(1e-6, lOut);
+    const dot = u1x * u2x + u1y * u2y;
+
+    if (cross > 0 && Math.abs(dot) < 0.35 && lIn >= minEdgeLenForDogbone && lOut >= minEdgeLenForDogbone) {
+      const p1: Point2D = { x: v.x + u1x * setbackMil, y: v.y + u1y * setbackMil };
+      const p2: Point2D = { x: v.x + u2x * setbackMil, y: v.y + u2y * setbackMil };
+      const throatMil = dist2D(p1, p2);
+      if (throatMil < minThroatMil) minThroatMil = throatMil;
+      dogboneCornerCount += 1;
+
+      const cx = v.x + (u1x + u2x) * (setbackMil / 3);
+      const cy = v.y + (u1y + u2y) * (setbackMil / 3);
+      const rArc = Math.hypot(p1.x - cx, p1.y - cy);
+      const a1 = Math.atan2(p1.y - cy, p1.x - cx);
+      const a2 = Math.atan2(p2.y - cy, p2.x - cx);
+      // CCW positive sweep wraps cleanly OUTSIDE sharp corner V (~216.9° arc)
+      let sweep = (a2 - a1) % (Math.PI * 2);
+      if (sweep <= 0) sweep += Math.PI * 2;
+
+      const arcSteps = 8;
+      for (let k = 0; k <= arcSteps; k++) {
+        const ang = a1 + (sweep * k) / arcSteps;
+        finalPts.push({
+          x: round3(cx + Math.cos(ang) * rArc),
+          y: round3(cy + Math.sin(ang) * rArc),
+        });
+      }
+    } else {
+      finalPts.push({ x: round3(v.x), y: round3(v.y) });
+    }
+  }
+
+  const path1D: (number | string)[] = [round3(finalPts[0]!.x), round3(finalPts[0]!.y), 'L'];
+  for (let i = 1; i < finalPts.length; i++) {
+    path1D.push(round3(finalPts[i]!.x), round3(finalPts[i]!.y));
+  }
+  path1D.push(round3(finalPts[0]!.x), round3(finalPts[0]!.y));
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const pt of baseCcw) {
+    if (pt.x < minX) minX = pt.x;
+    if (pt.y < minY) minY = pt.y;
+    if (pt.x > maxX) maxX = pt.x;
+    if (pt.y > maxY) maxY = pt.y;
+  }
+
+  return {
+    verticesMil: finalPts,
+    path1D,
+    minDogboneThroatMm: Number.isFinite(minThroatMil) ? round3(milToMm(minThroatMil)) : 0,
+    dogboneCornerCount,
+    cavityShape,
+    cavityWidthMm: round3(milToMm(maxX - minX)),
+    cavityHeightMm: round3(milToMm(maxY - minY)),
+  };
 }
 
 /**
@@ -275,10 +663,11 @@ function buildCarrierEpcb2Content(
     inner: { title: `POGO_${spec.receptaclePart}_1P`, description: '', tags: [], source: '' },
   });
   lines.push({ outer: { type: 'CANVAS', ticket: 3, id: 'CANVAS' }, inner: CANVAS_DEFAULTS });
-  lines.push(makeLayerRec(4, LAYER.MULTI, 'MULTI', 'Multi-Layer', '#808080', '#404040'));
-  lines.push({ outer: { type: 'ACTIVE_LAYER', ticket: 5, id: 'ACTIVE_LAYER' }, inner: { layerId: 1 } });
+  lines.push(makeLayerRec(4, LAYER.TOP_SILK, 'TOP_SILK', 'Top Silkscreen Layer', '#ffcc00', '#7f6600'));
+  lines.push(makeLayerRec(5, LAYER.MULTI, 'MULTI', 'Multi-Layer', '#c0c0c0', '#606060'));
+  lines.push({ outer: { type: 'ACTIVE_LAYER', ticket: 6, id: 'ACTIVE_LAYER' }, inner: { layerId: 1 } });
   lines.push({
-    outer: { type: 'PAD', ticket: 6, id: 'e1' },
+    outer: { type: 'PAD', ticket: 7, id: 'e1' },
     inner: makePadPayload({
       layerId: LAYER.MULTI,
       num: '1',
@@ -291,8 +680,10 @@ function buildCarrierEpcb2Content(
       padType: 'NORMAL',
     }),
   });
+  // TOP_SILK receptacle courtyard circle
+  lines.push(...makeCircleSilkLines(8, 's_pogo_', mmToMil(spec.padDiameterMm / 2 + 0.18), 12, 5));
 
-  // 2. Embedded FOOTPRINT: M3 NPTH Standoff Mounting Hole
+  // 2. Embedded FOOTPRINT: M3 NPTH Standoff Mounting Hole (0-copper ring, Ø5.5mm TOP_SILK screw-head courtyard)
   lines.push({
     outer: { type: 'DOCHEAD', ticket: 1 },
     inner: {
@@ -310,23 +701,27 @@ function buildCarrierEpcb2Content(
     inner: { title: 'NPTH_M3_3.2MM', description: '', tags: [], source: '' },
   });
   lines.push({ outer: { type: 'CANVAS', ticket: 3, id: 'CANVAS' }, inner: CANVAS_DEFAULTS });
-  lines.push({ outer: { type: 'ACTIVE_LAYER', ticket: 4, id: 'ACTIVE_LAYER' }, inner: { layerId: 1 } });
+  lines.push(makeLayerRec(4, LAYER.TOP_SILK, 'TOP_SILK', 'Top Silkscreen Layer', '#ffcc00', '#7f6600'));
+  lines.push(makeLayerRec(5, LAYER.MULTI, 'MULTI', 'Multi-Layer', '#c0c0c0', '#606060'));
+  lines.push({ outer: { type: 'ACTIVE_LAYER', ticket: 6, id: 'ACTIVE_LAYER' }, inner: { layerId: 1 } });
   lines.push({
-    outer: { type: 'PAD', ticket: 5, id: 'e1' },
+    outer: { type: 'PAD', ticket: 7, id: 'e1' },
     inner: makePadPayload({
       layerId: LAYER.MULTI,
       num: '1',
       cx: 0,
       cy: 0,
       drillMil: mmToMil(3.2),
-      padDiamMil: mmToMil(5.5),
+      padDiamMil: mmToMil(3.2),
       plated: false,
       shape: 'ELLIPSE',
       padType: 'NORMAL',
     }),
   });
+  // TOP_SILK M3 standoff screw-head clearance ring (Ø5.5 mm)
+  lines.push(...makeCircleSilkLines(8, 's_m3_', mmToMil(2.75), 16, 6));
 
-  // 3. Embedded FOOTPRINT & DEVICE per unique 1xN 2.54mm header pin count
+  // 3. Embedded FOOTPRINT & DEVICE per unique 1xN 2.54mm header pin count (with TOP_SILK body + Pin-1 chamfer)
   const headerFpByCount = new Map<number, string>();
   const headerDevByCount = new Map<number, string>();
   for (const h of layout.headers) {
@@ -353,10 +748,13 @@ function buildCarrierEpcb2Content(
       inner: { title: `HDR-M-2.54_1x${h.pinCount}`, description: '', tags: [], source: '' },
     });
     lines.push({ outer: { type: 'CANVAS', ticket: 3, id: 'CANVAS' }, inner: CANVAS_DEFAULTS });
-    lines.push({ outer: { type: 'ACTIVE_LAYER', ticket: 4, id: 'ACTIVE_LAYER' }, inner: { layerId: 1 } });
+    lines.push(makeLayerRec(4, LAYER.TOP_SILK, 'TOP_SILK', 'Top Silkscreen Layer', '#ffcc00', '#7f6600'));
+    lines.push(makeLayerRec(5, LAYER.MULTI, 'MULTI', 'Multi-Layer', '#c0c0c0', '#606060'));
+    lines.push({ outer: { type: 'ACTIVE_LAYER', ticket: 6, id: 'ACTIVE_LAYER' }, inner: { layerId: 1 } });
+    let htk = 7;
     for (let i = 0; i < h.pinCount; i++) {
       lines.push({
-        outer: { type: 'PAD', ticket: 5 + i, id: `e${i + 1}` },
+        outer: { type: 'PAD', ticket: htk++, id: `e${i + 1}` },
         inner: makePadPayload({
           layerId: LAYER.MULTI,
           num: String(i + 1),
@@ -370,6 +768,21 @@ function buildCarrierEpcb2Content(
         }),
       });
     }
+    // TOP_SILK 2.54mm header body outline + Pin-1 chamfer marker
+    const xL = -50;
+    const xR = (h.pinCount - 1) * 100 + 50;
+    const yB = -50;
+    const yT = 50;
+    const ch = 22;
+    lines.push(makeSilkLineRec(htk++, 's_hb1', xL + ch, yB, xR, yB, 6));
+    lines.push(makeSilkLineRec(htk++, 's_hr', xR, yB, xR, yT, 6));
+    lines.push(makeSilkLineRec(htk++, 's_ht', xR, yT, xL, yT, 6));
+    lines.push(makeSilkLineRec(htk++, 's_hl', xL, yT, xL, yB + ch, 6));
+    lines.push(makeSilkLineRec(htk++, 's_hc', xL, yB + ch, xL + ch, yB, 6));
+    // Pin-1 triangle pointer below pin 1
+    lines.push(makeSilkLineRec(htk++, 's_p1a', -14, yB - 24, 14, yB - 24, 6));
+    lines.push(makeSilkLineRec(htk++, 's_p1b', 14, yB - 24, 0, yB - 8, 6));
+    lines.push(makeSilkLineRec(htk++, 's_p1c', 0, yB - 8, -14, yB - 24, 6));
   }
 
   // 4. Embedded DEVICEs (populates real JLCEDA Pro BOM & LCSC Supplier Part!)
@@ -396,7 +809,6 @@ function buildCarrierEpcb2Content(
         Designator: 'TP?',
         Footprint: fpPogoUuid,
         Supplier: 'LCSC',
-        'Supplier Part': spec.lcscPart,
         'Manufacturer Part': spec.receptaclePart,
         'Add into BOM': 'yes',
         'Convert to PCB': 'yes',
@@ -456,7 +868,6 @@ function buildCarrierEpcb2Content(
           Designator: 'J?',
           Footprint: headerFpByCount.get(count)!,
           Supplier: 'LCSC',
-          'Supplier Part': 'C2337',
           'Manufacturer Part': `PZ254V-11-${String(count).padStart(2, '0')}P`,
           'Add into BOM': 'yes',
           'Convert to PCB': 'yes',
@@ -484,18 +895,13 @@ function buildCarrierEpcb2Content(
     inner: { board: '', parent: '', title: 'carrier', source: '', zIndex: 0 },
   });
   lines.push({ outer: { type: 'CANVAS', ticket: tk++, id: 'CANVAS' }, inner: CANVAS_DEFAULTS });
-
-  // Active layers (explicitly activates Inner1=15 & Inner2=16 on 4L carriers!)
-  lines.push(makeLayerRec(tk++, LAYER.TOP, 'TOP', 'Top Layer', '#ff0000', '#7f0000'));
-  lines.push(makeLayerRec(tk++, LAYER.BOTTOM, 'BOTTOM', 'Bottom Layer', '#0000ff', '#00007f'));
-  if (layout.layerCount === 4) {
-    lines.push(makeLayerRec(tk++, LAYER.INNER1, 'INNER', 'Inner1', '#c89b00', '#644d00'));
-    lines.push(makeLayerRec(tk++, LAYER.INNER2, 'INNER', 'Inner2', '#00a050', '#005028'));
-  }
-  lines.push(makeLayerRec(tk++, LAYER.TOP_SILK, 'TOP_SILK', 'Top Silkscreen', '#ffff00', '#7f7f00'));
-  lines.push(makeLayerRec(tk++, LAYER.BOTTOM_SILK, 'BOTTOM_SILK', 'Bottom Silkscreen', '#808000', '#404000'));
-  lines.push(makeLayerRec(tk++, LAYER.OUTLINE, 'OUTLINE', 'Board Outline', '#ff00ff', '#7f007f'));
-  lines.push(makeLayerRec(tk++, LAYER.MULTI, 'MULTI', 'Multi-Layer', '#808080', '#404040'));
+  tk = appendStandardPcbSingletons(
+    lines,
+    tk,
+    layout.layerCount,
+    mmToMil(layout.traceWidthMm),
+    mmToMil(layout.clearanceMm),
+  );
   lines.push({ outer: { type: 'ACTIVE_LAYER', ticket: tk++, id: 'ACTIVE_LAYER' }, inner: { layerId: 1 } });
 
   // NETs
@@ -538,7 +944,7 @@ function buildCarrierEpcb2Content(
       layerId: LAYER.TOP_SILK,
       x: round3(mmToMil(10)),
       y: round3(layout.carrierHeightMil - mmToMil(3)),
-      text: `POGOFORGE 2.0 CARRIER | ${projectName} | ${plan.profile.toUpperCase()} (${spec.series})`,
+      text: `POGOFORGE CARRIER | ${projectName} | ${plan.profile.toUpperCase()} (${spec.series})`,
       fontFamily: 'default',
       fontSize: 45,
       strokeWidth: 6,
@@ -571,7 +977,7 @@ function buildCarrierEpcb2Content(
         attrs: {
           'Unique ID': `pfg_${cid}`,
           'Add into BOM': 'yes',
-          'Supplier Part': spec.lcscPart,
+          'Manufacturer Part': spec.receptaclePart,
         },
         footprintPrimitives: [],
       },
@@ -612,7 +1018,7 @@ function buildCarrierEpcb2Content(
         attrs: {
           'Unique ID': `pfg_${cid}`,
           'Add into BOM': 'yes',
-          'Supplier Part': 'C2337',
+          'Manufacturer Part': `PZ254V-11-${String(h.pinCount).padStart(2, '0')}P`,
         },
         footprintPrimitives: [],
       },
@@ -715,13 +1121,15 @@ function buildCarrierEpcb2Content(
 }
 
 /**
- * Emit `pcb/guide_plate.epcb2`: 0-copper 1.6 mm FR4 Locating Plate (定位框):
+ * Emit `pcb/guide_plate.epcb2`: 0-copper 1.6 mm FR4 Perimeter Locating Cradle (定位框):
  * - Outer `POLY(layerId: 11, polyType: "BOARD_OUTLINE")` matching carrier footprint 1:1
- * - Interior CNC-milled DUT cradle cavity via verified `FILL(layerId: 12, fillStyle: "SOLID", width: 0)`
- *   with `+0.20 mm` slip-fit tolerance and `Ø2.0 mm` endmill dogbone corner reliefs!
- * - Matching 4x M3 mounting holes + barrel-guide NPTH holes for pogo sleeve alignment.
+ * - Interior CNC-milled DUT cradle cavity as inner `POLY(layerId: 11, polyType: "BOARD_OUTLINE")`
+ *   following the TRUE DUT polygon (including L-shaped poka-yoke keying!) with `+0.20 mm` slip-fit
+ *   and `Ø2.0 mm` CNC-machinable circular-arc dogbone corner reliefs (`throat = 2.546 mm >= 2.2 mm`)!
+ * - Matching 4x 0-copper M3 NPTH corner alignment holes (`defaultPad.width === hole.width`).
  */
 function buildGuidePlateEpcb2Content(
+  dutPcb: ParsedPcb,
   projectName: string,
   guideUuid: string,
   layout: CarrierLayoutPlan,
@@ -732,14 +1140,17 @@ function buildGuidePlateEpcb2Content(
   const ts = 1796600000000;
   const slipFitMm = 0.2;
   const dogboneDiamMm = 2.0;
-  const slipMil = mmToMil(slipFitMm);
-  const dutW = layout.dutBBoxMil.maxX - layout.dutBBoxMil.minX;
-  const dutH = layout.dutBBoxMil.maxY - layout.dutBBoxMil.minY;
+  const boardSide: 'bottom' | 'top' = plan.selectedSide === 'top' ? 'top' : 'bottom';
 
-  const cavX0 = layout.apronOffsetXMil - slipMil;
-  const cavY0 = layout.apronOffsetYMil - slipMil;
-  const cavX1 = layout.apronOffsetXMil + dutW + slipMil;
-  const cavY1 = layout.apronOffsetYMil + dutH + slipMil;
+  const cavity = buildGuidePlateCavityPolygon({
+    dutOutlinePoly: dutPcb.outlinePoly,
+    dutBBoxMil: layout.dutBBoxMil,
+    boardSide,
+    apronOffsetXMil: layout.apronOffsetXMil,
+    apronOffsetYMil: layout.apronOffsetYMil,
+    slipFitMm,
+    endmillDiamMm: dogboneDiamMm,
+  });
 
   let tk = 1;
   lines.push({
@@ -759,11 +1170,7 @@ function buildGuidePlateEpcb2Content(
     inner: { board: '', parent: '', title: 'guide_plate', source: '', zIndex: 0 },
   });
   lines.push({ outer: { type: 'CANVAS', ticket: tk++, id: 'CANVAS' }, inner: CANVAS_DEFAULTS });
-  lines.push(makeLayerRec(tk++, LAYER.TOP, 'TOP', 'Top Layer', '#ff0000', '#7f0000'));
-  lines.push(makeLayerRec(tk++, LAYER.BOTTOM, 'BOTTOM', 'Bottom Layer', '#0000ff', '#00007f'));
-  lines.push(makeLayerRec(tk++, LAYER.TOP_SILK, 'TOP_SILK', 'Top Silkscreen', '#ffff00', '#7f7f00'));
-  lines.push(makeLayerRec(tk++, LAYER.OUTLINE, 'OUTLINE', 'Board Outline', '#ff00ff', '#7f007f'));
-  lines.push(makeLayerRec(tk++, LAYER.MULTI, 'MULTI', 'Multi-Layer', '#808080', '#404040'));
+  tk = appendStandardPcbSingletons(lines, tk, 2, mmToMil(0.2), mmToMil(0.2));
   lines.push({ outer: { type: 'ACTIVE_LAYER', ticket: tk++, id: 'ACTIVE_LAYER' }, inner: { layerId: 11 } });
 
   // Outer perimeter outline matching carrier 1:1
@@ -782,26 +1189,24 @@ function buildGuidePlateEpcb2Content(
     },
   });
 
-  // Interior milled DUT cradle cavity using verified FILL(layerId: 12, fillStyle: "SOLID", width: 0) with 2D path!
+  // Interior milled DUT cradle cavity on Board Outline layer (`layerId: 11`, `polyType: "BOARD_OUTLINE"`)
+  // for unambiguous JLCPCB Gerber GKO milling and JLCEDA Pro 3D mesh subtraction!
   lines.push({
-    outer: { type: 'FILL', ticket: tk++, id: 'dut_cradle_cutout' },
+    outer: { type: 'POLY', ticket: tk++, id: 'dut_cradle_cutout' },
     inner: {
       partitionId: '',
       groupId: 0,
       netName: '',
-      layerId: LAYER.MULTI,
-      width: 0,
-      fillStyle: 'SOLID',
-      path: makeDogboneCavityPath2D(cavX0, cavY0, cavX1, cavY1, mmToMil(dogboneDiamMm / 2)),
+      layerId: LAYER.OUTLINE,
+      width: 10,
+      path: cavity.path1D,
+      polyType: 'BOARD_OUTLINE',
       locked: false,
       zIndex: -1,
-      isBridgingCopper: false,
-      networkList: [],
-      refs: [],
     },
   });
 
-  // 4x M3 NPTH alignment holes matching carrier 1:1
+  // 4x 0-copper M3 NPTH alignment holes matching carrier 1:1 (pad diameter === drill diameter, plated: false)
   for (const mh of layout.mountingHoles) {
     lines.push({
       outer: { type: 'PAD', ticket: tk++, id: `g_${mh.id}` },
@@ -811,7 +1216,7 @@ function buildGuidePlateEpcb2Content(
         cx: mh.x,
         cy: mh.y,
         drillMil: mh.drillMil,
-        padDiamMil: mh.drillMil + 10,
+        padDiamMil: mh.drillMil,
         plated: false,
         padType: 'NORMAL',
       }),
@@ -830,7 +1235,7 @@ function buildGuidePlateEpcb2Content(
       layerId: LAYER.TOP_SILK,
       x: round3(mmToMil(10)),
       y: round3(layout.carrierHeightMil - mmToMil(3)),
-      text: `FR4 1.6MM LOCATING PLATE (+0.2MM SLIP / D2.0 DOGBONE) | ${projectName}`,
+      text: `FR4 1.6MM LOCATING PLATE (+0.2MM SLIP / D2.0 CNC DOGBONE) | ${projectName}`,
       fontFamily: 'default',
       fontSize: 45,
       strokeWidth: 6,
@@ -849,10 +1254,14 @@ function buildGuidePlateEpcb2Content(
   return {
     content: serializeCrdtLines(lines),
     stats: {
-      cavityWidthMm: round3(milToMm(cavX1 - cavX0)),
-      cavityHeightMm: round3(milToMm(cavY1 - cavY0)),
+      cavityWidthMm: cavity.cavityWidthMm,
+      cavityHeightMm: cavity.cavityHeightMm,
       slipFitMm,
       dogboneDiameterMm: dogboneDiamMm,
+      minDogboneThroatMm: cavity.minDogboneThroatMm,
+      dogboneCornerCount: cavity.dogboneCornerCount,
+      cavityShape: cavity.cavityShape,
+      cavityVerticesMil: cavity.verticesMil,
       guideHoles,
     },
   };
@@ -952,7 +1361,7 @@ export function emitFixtureProject(
     created_at: '2026-12-07 15:00:00',
     updated_at: '2026-12-07 15:00:00',
     modifier_uuid: detUuid32('pogoforge-owner'),
-    content: `PogoForge 2.0 (${plan.profile}) 2-Board FR4 Fixture for ${projectName} (${plan.pogoSpec.series}, ${plan.probes.length} probes)`,
+    content: `PogoForge (${plan.profile}) 2-Board FR4 Fixture for ${projectName} (${plan.pogoSpec.series}, ${plan.probes.length} probes)`,
     archive: false,
     cbb_project: 0,
     thumb: '',
@@ -1006,7 +1415,7 @@ export function emitFixtureProject(
   const guidePlatePcbPath = path.join(pcbDir, 'guide_plate.epcb2');
 
   const carrierContent = buildCarrierEpcb2Content(projectName, carrierPcbUuid, layout, plan);
-  const guide = buildGuidePlateEpcb2Content(projectName, guidePcbUuid, layout, plan);
+  const guide = buildGuidePlateEpcb2Content(dutPcb, projectName, guidePcbUuid, layout, plan);
 
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
   fs.writeFileSync(carrierPcbPath, carrierContent, 'utf8');

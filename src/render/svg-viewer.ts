@@ -141,25 +141,13 @@ export function renderInteractiveViewer(opts: {
     )
     .join('\n');
 
-  // FR4 Locating Plate Cavity with dogbone corner circles visualization
-  const slipMil = 0.2 / 0.0254;
-  const dutW = layout.dutBBoxMil.maxX - layout.dutBBoxMil.minX;
-  const dutH = layout.dutBBoxMil.maxY - layout.dutBBoxMil.minY;
-  const cx0 = layout.apronOffsetXMil - slipMil;
-  const cy0 = layout.apronOffsetYMil - slipMil;
-  const cw = dutW + slipMil * 2;
-  const ch = dutH + slipMil * 2;
-  const dogR = round3(1.0 / 0.0254);
-  const dogCorners: Point2D[] = [
-    { x: cx0, y: cy0 },
-    { x: cx0 + cw, y: cy0 },
-    { x: cx0 + cw, y: cy0 + ch },
-    { x: cx0, y: cy0 + ch },
-  ];
+  // FR4 Locating Plate Cavity rendered directly from true CNC dogbone polygon (including L-shaped poka-yoke!)
+  const cavityPtsSvg = emitted.guidePlateStats.cavityVerticesMil
+    .map((pt) => `${sx(pt.x)},${sy(pt.y)}`)
+    .join(' ');
   const guidePlateSvg = `
     <rect x="${sx(0)}" y="${sy(H)}" width="${round3(W)}" height="${round3(H)}" fill="rgba(46, 204, 113, 0.08)" stroke="#2ecc71" stroke-width="10" stroke-dasharray="28 14"/>
-    <rect x="${sx(cx0)}" y="${sy(cy0 + ch)}" width="${round3(cw)}" height="${round3(ch)}" fill="rgba(11, 15, 23, 0.45)" stroke="#20c997" stroke-width="8"/>
-    ${dogCorners.map((c) => `<circle cx="${sx(c.x)}" cy="${sy(c.y)}" r="${dogR}" fill="rgba(32, 201, 151, 0.28)" stroke="#20c997" stroke-width="5"/>`).join('\n')}
+    <polygon points="${cavityPtsSvg}" fill="rgba(11, 15, 23, 0.48)" stroke="#20c997" stroke-width="8"><title>FR4 CNC Cutout (${emitted.guidePlateStats.cavityShape}, +${emitted.guidePlateStats.slipFitMm}mm slip, ${emitted.guidePlateStats.dogboneCornerCount}x Ø2.0mm dogbones, min throat ${emitted.guidePlateStats.minDogboneThroatMm}mm)</title></polygon>
   `;
 
   // MLCC Strain Keepouts & Support Posts & Force Centroid
@@ -242,7 +230,7 @@ export function renderInteractiveViewer(opts: {
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"/>
-<title>PogoForge 2.0 Microscope — ${esc(projectName)}</title>
+<title>PogoForge Microscope — ${esc(projectName)}</title>
 <style>
   * { box-sizing: border-box; }
   :root { color-scheme: dark; }
@@ -271,7 +259,7 @@ export function renderInteractiveViewer(opts: {
 <body>
   <div class="stage">
     <div class="toolbar">
-      <h1>PogoForge 2.0 · ${esc(projectName)} (${esc(plan.profile.toUpperCase())} / ${esc(plan.pogoSpec.series)})</h1>
+      <h1>PogoForge · ${esc(projectName)} (${esc(plan.profile.toUpperCase())} / ${esc(plan.pogoSpec.series)})</h1>
       <label><input type="checkbox" checked onchange="toggle('layer-carrier', this.checked)"/> Carrier PCB (${layout.layerCount}L)</label>
       <label><input type="checkbox" checked onchange="toggle('layer-guide', this.checked)"/> FR4 Locating Plate</label>
       <label><input type="checkbox" checked onchange="toggle('layer-dut', this.checked)"/> DUT Outline &amp; MLCC Keepouts</label>

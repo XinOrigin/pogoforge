@@ -4,6 +4,15 @@
   "description": "PogoForge (探针工坊) — Deterministic Dual-Mode DFT Probe Solver & 1:1 Zero-Offset Pogo-Pin Carrier + FR4 Locating Plate (.eprj3) Compiler for JLCEDA Pro",
   "type": "module",
   "license": "MIT",
+  "author": "XinOrigin <https://github.com/XinOrigin>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/XinOrigin/pogoforge.git"
+  },
+  "homepage": "https://github.com/XinOrigin/pogoforge#readme",
+  "bugs": {
+    "url": "https://github.com/XinOrigin/pogoforge/issues"
+  },
   "bin": {
     "pogoforge": "./dist/cli/index.js",
     "pogoforge-mcp": "./dist/mcp/server.js"

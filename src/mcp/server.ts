@@ -9,23 +9,70 @@ const server = new McpServer({
   version: '1.0.0',
 });
 
-server.tool(
+server.registerTool(
   'dft_plan',
-  'Analyze a JLCEDA Pro .eprj3/.epcb2 PCB and compute a hardware-real DFT probe plan (bringup or ict profile) with pitch, IPC-9704 MLCC strain keepouts, stub limits, spring-force balance, support posts, and infeasibility certificates.',
   {
-    inputPath: z.string().describe('Absolute path to a .eprj3 folder, .eprj3 manifest, or .epcb2 file'),
-    pcbSelector: z.string().optional().describe('Optional PCB filename when project contains multiple PCBs'),
-    profile: z.enum(['bringup', 'ict']).default('bringup').describe('bringup (6-24 pin flash/debug/power jig) or ict (full-board DFT)'),
-    side: z.enum(['auto', 'bottom', 'top', 'dual']).default('auto').describe('Probed DUT side'),
-    pogo: z.enum(['P50', 'P75', 'P100']).default('P75').describe('Pogo pin series'),
-    allowSmdPads: z.boolean().default(false).describe('Allow probing populated SMD fillets (false by default per IPC best practice)'),
-    untentVias: z.boolean().default(false).describe('Allow probing solder-mask tented vias with fab-assist untent flag'),
+    title: 'Plan JLCEDA DFT Pogo Probes',
+    description:
+      'Analyze a JLCEDA Pro .eprj3/.epcb2 PCB and compute a hardware-real DFT probe plan (bringup or ict profile) with pitch, IPC-9704 MLCC strain keepouts, stub limits, spring-force balance, support posts, and infeasibility certificates.',
+    inputSchema: {
+      inputPath: z.string().describe('Absolute path to a .eprj3 folder, .eprj3 manifest, or .epcb2 file'),
+      pcbSelector: z.string().optional().describe('Optional PCB filename when project contains multiple PCBs'),
+      profile: z.enum(['bringup', 'ict']).default('bringup').describe('bringup (6-24 pin flash/debug/power jig) or ict (full-board DFT)'),
+      side: z.enum(['auto', 'bottom', 'top', 'dual']).default('auto').describe('Probed DUT side'),
+      pogo: z.enum(['P50', 'P75', 'P100']).default('P75').describe('Pogo pin series'),
+      allowSmdPads: z.boolean().default(false).describe('Allow probing populated SMD fillets (false by default per IPC best practice)'),
+      untentVias: z.boolean().default(false).describe('Allow probing solder-mask tented vias with fab-assist untent flag'),
+    },
+    annotations: {
+      readOnlyHint: true,
+      idempotentHint: true,
+    },
   },
   async (args) => {
     try {
       const result = planFixture(args);
+      const compact = {
+        ok: result.ok,
+        projectName: result.projectName,
+        pcbTitle: result.pcbTitle,
+        boardSizeMm: result.boardSizeMm,
+        bridgeMode: result.bridge.mode,
+        plan: {
+          profile: result.plan.profile,
+          selectedSide: result.plan.selectedSide,
+          pogoSeries: result.plan.pogoSpec.series,
+          targetNetsCount: result.plan.targetNetsCount,
+          probedNetsCount: result.plan.probedNetsCount,
+          coveragePct: result.plan.coveragePct,
+          mechanics: {
+            totalSpringForceKgf: result.plan.mechanics.totalSpringForceKgf,
+            centroidDriftMm: result.plan.mechanics.centroidDriftMm,
+            centroidDriftPct: result.plan.mechanics.centroidDriftPct,
+            minInterProbePitchMm: result.plan.mechanics.minInterProbePitchMm,
+            ipcToleranceStackupMm: result.plan.mechanics.ipcToleranceStackupMm,
+            alignmentStrategy: result.plan.mechanics.alignmentStrategy,
+          },
+          supportPostsCount: result.plan.supportPosts.length,
+          probes: result.plan.probes.map((p) => ({
+            ref: p.probeRef,
+            net: p.netName,
+            cat: p.category,
+            side: p.probedSide,
+            tier: p.tier,
+            targetDiamMm: p.targetDiameterMm,
+            tip: p.recommendedTip,
+          })),
+          infeasible: result.plan.infeasible.map((inf) => ({
+            net: inf.netName,
+            reason: inf.reason,
+            detail: inf.detail,
+          })),
+          warnings: result.plan.warnings,
+        },
+      };
       return {
-        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+        content: [{ type: 'text', text: JSON.stringify(compact) }],
       };
     } catch (err) {
       return {
@@ -36,24 +83,31 @@ server.tool(
   },
 );
 
-server.tool(
+server.registerTool(
   'dft_forge',
-  'Synthesize a complete 2-board JLCEDA Pro .eprj3 fixture project (1:1 mirrored pogo carrier PCB with embedded BOM footprints/devices + 0-copper 1.6mm FR4 dogbone locating plate), fixture BOM CSV, Python HIL test harness, and zero-Chrome SVG/HTML microscope viewer, verified via disk round-trip and dual-gate DRC.',
   {
-    inputPath: z.string().describe('Absolute path to DUT .eprj3 folder, .eprj3 manifest, or .epcb2 file'),
-    outputDir: z.string().describe('Absolute output directory for generated .eprj3 fixture and artifacts'),
-    pcbSelector: z.string().optional(),
-    profile: z.enum(['bringup', 'ict']).default('bringup'),
-    side: z.enum(['auto', 'bottom', 'top', 'dual']).default('auto'),
-    pogo: z.enum(['P50', 'P75', 'P100']).default('P75'),
-    allowSmdPads: z.boolean().default(false),
-    untentVias: z.boolean().default(false),
-    patchDut: z.boolean().default(false).describe('Opt-in POURED-safe via-untent DUT copy'),
+    title: 'Forge 2-Board JLCEDA Pogo Fixture',
+    description:
+      'Synthesize a complete 2-board JLCEDA Pro .eprj3 fixture project (1:1 mirrored pogo carrier PCB with embedded BOM footprints/devices + 0-copper 1.6mm FR4 true-polygon dogbone locating cradle), fixture BOM CSV, Python HIL test harness, and zero-Chrome SVG/HTML microscope viewer, verified via disk round-trip and dual-gate DRC.',
+    inputSchema: {
+      inputPath: z.string().describe('Absolute path to DUT .eprj3 folder, .eprj3 manifest, or .epcb2 file'),
+      outputDir: z.string().describe('Absolute output directory for generated .eprj3 fixture and artifacts'),
+      pcbSelector: z.string().optional().describe('Optional PCB filename when project contains multiple PCBs'),
+      profile: z.enum(['bringup', 'ict']).default('bringup').describe('bringup (flash/debug/power jig) or ict (full-board DFT)'),
+      side: z.enum(['auto', 'bottom', 'top', 'dual']).default('auto').describe('Probed DUT side (auto selects side maximizing safe net coverage)'),
+      pogo: z.enum(['P50', 'P75', 'P100']).default('P75').describe('Pogo pin series (P50 1.27mm, P75 1.91mm, P100 2.54mm)'),
+      allowSmdPads: z.boolean().default(false).describe('Allow probing populated SMD fillets (banned by default per IPC)'),
+      untentVias: z.boolean().default(false).describe('Allow fab-assist untenting of solder-mask tented vias'),
+      patchDut: z.boolean().default(false).describe('Opt-in POURED-safe via-untent DUT copy'),
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+    },
   },
   async (args) => {
     try {
       const result = forgeFixture(args);
-      // Compact summary payload keeping context tight while exposing all output paths & proofs
       const compact = {
         ok: result.ok,
         projectName: result.projectName,
@@ -64,6 +118,9 @@ server.tool(
         fitsJlc100x100Cap: result.layout.fitsJlc100x100Cap,
         routedNets: result.layout.routedNets.length,
         unroutedNets: result.layout.unroutedNets.length,
+        hvAdjacentToLogic: result.layout.pinoutSafety.highVoltageAdjacentToLogic,
+        cavityShape: result.emitted.guidePlateStats.cavityShape,
+        minDogboneThroatMm: result.emitted.guidePlateStats.minDogboneThroatMm,
         roundTripMaxResidualMm: result.verification.roundTripMaxResidualMm,
         dutPouredLocked: result.verification.dutPouredLocked,
         carrierGateOk: result.verification.carrierGate.ok,
@@ -78,7 +135,7 @@ server.tool(
         warnings: result.plan.warnings,
       };
       return {
-        content: [{ type: 'text', text: JSON.stringify(compact, null, 2) }],
+        content: [{ type: 'text', text: JSON.stringify(compact) }],
       };
     } catch (err) {
       return {
@@ -89,13 +146,21 @@ server.tool(
   },
 );
 
-server.tool(
+server.registerTool(
   'dft_verify',
-  'Independently audit a generated PogoForge 2-board .eprj3 fixture directory via official MIT validate-source.js, strict semantic/enum checks, exact 2D geometric clearance DRC, pairwise probe spacing, and optional DUT POURED SHA-256 immutability.',
   {
-    fixtureDir: z.string().describe('Absolute path to the forged fixture output directory or <name>-fixture folder'),
-    dutPath: z.string().optional().describe('Optional path to original DUT .eprj3 to verify POURED SHA-256 immutability'),
-    minPitchMm: z.number().optional().describe('Minimum legal probe center-to-center pitch in mm (default 1.27)'),
+    title: 'Verify Generated PogoForge Fixture',
+    description:
+      'Independently audit a generated PogoForge 2-board .eprj3 fixture directory via official MIT validate-source.js, strict semantic/enum checks, exact 2D geometric clearance DRC (Track-Track/Track-Pad/Track-Via/Via-Pad/Via-Via/Pad-Pad/Board-Edge), pairwise probe spacing (auto-derived from hil_manifest.json), and optional DUT POURED SHA-256 immutability.',
+    inputSchema: {
+      fixtureDir: z.string().describe('Absolute path to the forged fixture output directory or <name>-fixture folder'),
+      dutPath: z.string().optional().describe('Optional path to original DUT .eprj3 to verify POURED SHA-256 immutability'),
+      minPitchMm: z.number().optional().describe('Optional minimum legal probe center-to-center pitch in mm (auto-derived from hil_manifest.json if omitted)'),
+    },
+    annotations: {
+      readOnlyHint: true,
+      idempotentHint: true,
+    },
   },
   async (args) => {
     try {
@@ -103,8 +168,22 @@ server.tool(
         dutPath: args.dutPath,
         minPitchMm: args.minPitchMm,
       });
+      const compact = {
+        ok: result.ok,
+        fixtureDir: result.fixtureDir,
+        manifestValid: result.manifestValid,
+        manifestIssues: result.manifestIssues,
+        carrierErrors: result.carrierGate.summary.totalErrors,
+        carrierWarnings: result.carrierGate.summary.totalWarnings,
+        guideErrors: result.guidePlateGate.summary.totalErrors,
+        guideWarnings: result.guidePlateGate.summary.totalWarnings,
+        roundTripResidualMm: result.roundTripResidualMm,
+        dutPouredLocked: result.dutPouredLocked,
+        probeSpacingViolations: result.probeSpacingViolations,
+        faultCodes: result.faultCodes,
+      };
       return {
-        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+        content: [{ type: 'text', text: JSON.stringify(compact) }],
       };
     } catch (err) {
       return {

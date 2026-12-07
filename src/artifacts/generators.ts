@@ -36,10 +36,13 @@ export function generateFixtureArtifacts(
   fs.mkdirSync(outputDir, { recursive: true });
   const spec = plan.pogoSpec;
 
-  // 1. Fixture BOM CSV (with exact M3 standoff calculation: working height - 1.6mm FR4 locating plate!)
+  // 1. Fixture BOM CSV (honest distinct MPNs, THT crown vs flat spear tip split, accurate Z-stackup & hold-down clamp!)
   const standoffLenMm = Math.max(8, Math.round(spec.workingHeightMm - 1.6));
+  const crownProbes = plan.probes.filter((p) => p.recommendedTip === spec.pogoCrownPart);
+  const spearProbes = plan.probes.filter((p) => p.recommendedTip !== spec.pogoCrownPart);
+
   const bomRows: Array<Array<string | number>> = [
-    ['Item', 'Category', 'Part', 'LCSC_Part', 'Quantity', 'Designators', 'Notes'],
+    ['Item', 'Category', 'Part', 'MPN_or_Spec', 'Quantity', 'Designators', 'Notes'],
     [
       1,
       'PCB',
@@ -52,42 +55,56 @@ export function generateFixtureArtifacts(
     [
       2,
       'PCB',
-      `FR4 Locating Plate (0-Cu 1.6mm, ${layout.carrierWidthMm}x${layout.carrierHeightMm}mm)`,
+      `FR4 Locating Cradle (${emitted.guidePlateStats.cavityShape}, 0-Cu 1.6mm, ${layout.carrierWidthMm}x${layout.carrierHeightMm}mm)`,
       'JLCPCB-PCB',
       1,
       'PCB2',
-      `+0.20mm CNC slip fit, D2.0mm dogbone reliefs, cavity ${emitted.guidePlateStats.cavityWidthMm}x${emitted.guidePlateStats.cavityHeightMm}mm`,
+      `+0.20mm CNC slip fit, ${emitted.guidePlateStats.dogboneCornerCount}x Ø2.0mm dogbones (min throat ${emitted.guidePlateStats.minDogboneThroatMm}mm), cavity ${emitted.guidePlateStats.cavityWidthMm}x${emitted.guidePlateStats.cavityHeightMm}mm`,
     ],
     [
       3,
       'Pogo Receptacle',
-      spec.receptaclePart,
-      spec.lcscPart,
+      `${spec.receptaclePart} Spring Probe Receptacle`,
+      spec.receptacleSku,
       layout.probes.length,
       layout.probes.map((p) => p.probeRef).join(' '),
-      `Drill ${spec.drillMm}mm / Pad ${spec.padDiameterMm}mm`,
-    ],
-    [
-      4,
-      'Spring Pogo Pin',
-      spec.pogoPart,
-      spec.lcscPart,
-      layout.probes.length,
-      layout.probes.map((p) => p.probeRef).join(' '),
-      `Min pitch ${spec.minPitchMm}mm, ${spec.springForceG}g/pin (total ${plan.mechanics.totalSpringForceKgf} kgf)`,
+      `Soldered into PCB1 (Drill ${spec.drillMm}mm / Pad ${spec.padDiameterMm}mm)`,
     ],
   ];
 
-  let itemNo = 5;
+  let itemNo = 4;
+  if (crownProbes.length > 0) {
+    bomRows.push([
+      itemNo++,
+      'Spring Pogo Pin (Crown)',
+      `${spec.pogoCrownPart} Crown/Serrated Tip Probe`,
+      spec.pogoCrownSku,
+      crownProbes.length,
+      crownProbes.map((p) => p.probeRef).join(' '),
+      `Crown tip seats on THT annular rings without plunging into unpopulated barrels (${spec.springForceG}g/pin)`,
+    ]);
+  }
+  if (spearProbes.length > 0) {
+    bomRows.push([
+      itemNo++,
+      'Spring Pogo Pin (Conical)',
+      `${spec.pogoPart} Conical/Spear Tip Probe`,
+      spec.pogoSku,
+      spearProbes.length,
+      spearProbes.map((p) => p.probeRef).join(' '),
+      `Flat/via probe tip, min pitch ${spec.minPitchMm}mm (${spec.springForceG}g/pin)`,
+    ]);
+  }
+
   for (const h of layout.headers) {
     bomRows.push([
       itemNo++,
       'Breakout Header',
       `2.54mm 1x${h.pinCount}P Male Pin Header`,
-      'C2337',
+      `MPN:PZ254V-11-${String(h.pinCount).padStart(2, '0')}P`,
       1,
       h.headerRef,
-      `${h.edge} edge breakout`,
+      `${h.edge} edge breakout (or cut from 1x40P breakaway strip)`,
     ]);
   }
 
@@ -95,29 +112,43 @@ export function generateFixtureArtifacts(
     itemNo++,
     'Mechanical Standoff',
     `M3x${standoffLenMm}mm Brass Hex Standoff (F-F)`,
-    'C2909800',
+    `GENERIC-M3x${standoffLenMm}-BRASS`,
     4,
     'MH1 MH2 MH3 MH4',
-    `Computed for ${spec.pogoPart} (${spec.workingHeightMm}mm working height - 1.6mm FR4 locating plate)`,
+    `Positions 1.6mm FR4 locating plate flush with DUT (${spec.workingHeightMm}mm working height - 1.6mm plate = ${standoffLenMm}mm)`,
   ]);
   bomRows.push([
     itemNo++,
     'Mechanical Screw',
     'M3x6mm Pan-Head Machine Screw',
-    'C2909810',
+    'GENERIC-M3x6-SCREW',
     8,
     'MH1..MH4 (Top+Bot)',
-    'Secures carrier PCB and FR4 locating plate to brass standoffs',
+    'Secures carrier PCB and FR4 locating cradle to corner standoffs',
   ]);
   if (plan.supportPosts.length > 0) {
     bomRows.push([
       itemNo++,
       'Anti-Bow Support',
-      `M3x${standoffLenMm}mm Nylon/Delrin Insulated Support Post`,
-      'C2909820',
+      `M3x${spec.supportPostHeightMm}mm Nylon/Delrin Insulated Support Post`,
+      `GENERIC-M3x${spec.supportPostHeightMm}-NYLON`,
       plan.supportPosts.length,
       plan.supportPosts.map((s) => s.id).join(' '),
-      'IPC-9704 anti-deflection backing posts preventing >500 microstrain MLCC cracking',
+      `Height matches DUT underside (${spec.workingHeightMm}mm working height; e.g. M3x${Math.floor(spec.supportPostHeightMm)}mm + 0.5mm nylon washer); IPC-9704 anti-deflection backing`,
+    ]);
+  }
+  if (layout.probes.length > 0) {
+    const reqClampKgf = round3(Math.max(1.5, plan.mechanics.totalSpringForceKgf * 2));
+    bomRows.push([
+      itemNo++,
+      'Hold-Down Clamp',
+      plan.mechanics.totalSpringForceKgf > 3.0
+        ? `Quick-Release Vertical Toggle Clamp (>=${reqClampKgf}kgf) + Top Press-Plate`
+        : 'M3x25mm Nylon Thumb-Nut & Acrylic Top Press-Bar Kit',
+      plan.mechanics.totalSpringForceKgf > 3.0 ? 'GENERIC-TOGGLE-GH201B' : 'GENERIC-M3x25-CLAMP-KIT',
+      plan.mechanics.totalSpringForceKgf > 3.0 ? 2 : 4,
+      'CLAMP1',
+      `Counters ${plan.mechanics.totalSpringForceKgf} kgf spring ejection force (>=2x safety margin: ${reqClampKgf} kgf) via MH1..MH4 pillars`,
     ]);
   }
 
@@ -153,6 +184,8 @@ export function generateFixtureArtifacts(
       'Carrier_X_mm',
       'Carrier_Y_mm',
       'TargetDiam_mm',
+      'HoleDiam_mm',
+      'RecommendedTip',
       'TolerancePass',
     ],
   ];
@@ -173,6 +206,8 @@ export function generateFixtureArtifacts(
       round3(milToMm(cp.x)),
       round3(milToMm(cp.y)),
       sp?.targetDiameterMm ?? 0,
+      sp?.holeDiameterMm ?? 0,
+      sp?.recommendedTip ?? spec.pogoPart,
       sp?.toleranceBudgetPass ? 'PASS' : 'WARN',
     ]);
   }
@@ -185,14 +220,29 @@ export function generateFixtureArtifacts(
   );
 
   // 3. Machine-readable HIL Manifest JSON
+  const inferNominalVoltageWindow = (netName: string): { minV: number; maxV: number } | null => {
+    const u = netName.toUpperCase();
+    if (/1V8|1\.8V/.test(u)) return { minV: 1.65, maxV: 1.95 };
+    if (/3V3|3\.3V|VDD_3V3/.test(u)) return { minV: 3.0, maxV: 3.6 };
+    if (/(\+?5V|VBUS|USB_VBUS|USB5V)/.test(u)) return { minV: 4.5, maxV: 5.5 };
+    if (/12V/.test(u)) return { minV: 10.8, maxV: 13.2 };
+    if (/24V/.test(u)) return { minV: 21.6, maxV: 26.4 };
+    return null;
+  };
+
   const powerRails = plan.probes
     .filter((p) => p.category === 'POWER')
-    .map((p) => ({
-      net: p.netName,
-      probe: p.probeRef,
-      headerPin: headerByProbe.get(p.probeRef) ?? null,
-      expectedMinOhmsToGnd: 20,
-    }));
+    .map((p) => {
+      const vwin = inferNominalVoltageWindow(p.netName);
+      return {
+        net: p.netName,
+        probe: p.probeRef,
+        headerPin: headerByProbe.get(p.probeRef) ?? null,
+        expectedMinOhmsToGnd: 20,
+        expectedMinVolts: vwin?.minV ?? null,
+        expectedMaxVolts: vwin?.maxV ?? null,
+      };
+    });
   const gndProbes = plan.probes
     .filter((p) => p.category === 'GROUND')
     .map((p) => ({ net: p.netName, probe: p.probeRef, headerPin: headerByProbe.get(p.probeRef) ?? null }));
@@ -205,6 +255,35 @@ export function generateFixtureArtifacts(
       headerPin: headerByProbe.get(p.probeRef) ?? null,
     }));
 
+  // Derive concrete, ready-to-run flashing commands matching detected debug interface
+  const hasSwd = debugPins.some((d) => /SWDIO|SWCLK/i.test(d.net));
+  const hasUart = debugPins.some((d) => d.category === 'UART_DEBUG');
+  const isRenesasRa = /RA[46]E|R7FA/i.test(projectName);
+  const isEsp = /ESP32|ESP8266/i.test(projectName) || debugPins.some((d) => /\bIO0\b|\bEN\b/i.test(d.net));
+  const recommendedFlashCommands: Array<{ tool: string; command: string; notes: string }> = [];
+  if (hasSwd) {
+    if (isRenesasRa) {
+      recommendedFlashCommands.push({
+        tool: 'pyocd',
+        command: 'pyocd flash -t r7fa6e2bb firmware.hex',
+        notes: 'Connect CMSIS-DAP/DAPLink SWDIO/SWCLK/NRST/GND to the contiguous SWD block on J1',
+      });
+    }
+    recommendedFlashCommands.push({
+      tool: 'openocd',
+      command:
+        'openocd -f interface/cmsis-dap.cfg -c "transport select swd" -c "adapter speed 1000" -c "init; targets; program firmware.elf verify reset exit"',
+      notes: 'Generic ARM Cortex-M SWD flash/verify via CMSIS-DAP or ST-Link',
+    });
+  }
+  if (isEsp || (hasUart && !hasSwd)) {
+    recommendedFlashCommands.push({
+      tool: 'esptool',
+      command: 'esptool.py --port /dev/ttyUSB0 --baud 460800 write_flash 0x0 firmware.bin',
+      notes: 'Connect USB-UART TX/RX/GND (and BOOT/IO0 if present) to J1 UART pins',
+    });
+  }
+
   const hilManifest = {
     schema: 'pogoforge.hil.v2',
     projectName,
@@ -214,11 +293,14 @@ export function generateFixtureArtifacts(
     profile: plan.profile,
     selectedSide: plan.selectedSide,
     pogoSeries: spec.series,
+    pogoMinPitchMm: spec.minPitchMm,
     mirrorResidualMaxMm: emitted.mirrorResidualMaxMm,
     ipcToleranceStackupMm: plan.mechanics.ipcToleranceStackupMm,
+    pinoutSafety: layout.pinoutSafety,
     powerRails,
     groundReferences: gndProbes,
     debugInterface: debugPins,
+    recommendedFlashCommands,
     routedNetsCount: layout.routedNets.length,
     unroutedNetsCount: layout.unroutedNets.length,
   };
@@ -226,16 +308,17 @@ export function generateFixtureArtifacts(
   const hilManifestPath = path.join(outputDir, 'hil_manifest.json');
   fs.writeFileSync(hilManifestPath, JSON.stringify(hilManifest, null, 2) + '\n', 'utf8');
 
-  // 4. Executable Python Bring-Up & ICT Continuity/Short Verification Script
+  // 4. Executable Python Bring-Up & ICT Continuity/Voltage/Flash Verification Harness
   const testScript = `#!/usr/bin/env python3
 """
-PogoForge 2.0 Automated Bring-Up & ICT Continuity/Short Verification Harness
+PogoForge Automated Bring-Up & ICT Continuity/Voltage/Flash Verification Harness
 Project: ${projectName} (${plan.profile} / ${spec.series})
 Generated deterministically from ${dutPcb.pcbTitle} (SHA-256: ${dutPcb.sha256.slice(0, 12)})
 
 Usage:
-  python3 fixture_test.py --dry-run            # Validate manifest & print step-by-step test sequence
-  python3 fixture_test.py --probe-csv <file>   # Evaluate measured ohm/voltage readings against limits
+  python3 fixture_test.py --dry-run            # Validate manifest, print wiring & flash commands
+  python3 fixture_test.py --flash-cmd          # Print ready-to-run OpenOCD / pyOCD / esptool commands
+  python3 fixture_test.py --probe-csv <file>   # Evaluate measured ohms/volts/continuity against limits
 """
 import argparse
 import csv
@@ -245,55 +328,150 @@ import sys
 
 MANIFEST_PATH = pathlib.Path(__file__).with_name("hil_manifest.json")
 
+def print_wiring_and_flash(manifest: dict) -> None:
+    safety = manifest.get("pinoutSafety", {})
+    print("[PogoForge HIL] Breakout Header Pinout & Safety:")
+    print(f"  HV-adjacent-to-logic: {safety.get('highVoltageAdjacentToLogic', False)} | GND Guard: {safety.get('gndGuardPresent', False)}")
+    if safety.get("swdContiguousBlock"):
+        print("  SWD/Reset Block:", " | ".join(safety["swdContiguousBlock"]))
+    for g in manifest.get("groundReferences", []):
+        print(f"  GND Ref: {g['net']} -> {g['headerPin']} ({g['probe']})")
+    for r in manifest.get("powerRails", []):
+        vtxt = (
+            f" [{r['expectedMinVolts']}..{r['expectedMaxVolts']}V]"
+            if r.get("expectedMinVolts") is not None
+            else ""
+        )
+        print(f"  Power  : {r['net']} -> {r['headerPin']} ({r['probe']}){vtxt}")
+    cmds = manifest.get("recommendedFlashCommands", [])
+    if cmds:
+        print("[PogoForge HIL] Recommended Flash Commands (run ONLY after Stage 1 passes):")
+        for c in cmds:
+            print(f"  [{c['tool']}] {c['command']}")
+            print(f"           # {c['notes']}")
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="PogoForge 2.0 Bring-Up / ICT Test Runner")
-    parser.add_argument("--dry-run", action="store_true", help="Print test plan without hardware instrument")
-    parser.add_argument("--probe-csv", type=str, help="CSV with columns: net,ohms_to_gnd,volts")
+    parser = argparse.ArgumentParser(description="PogoForge Bring-Up / ICT Test Runner")
+    parser.add_argument("--dry-run", action="store_true", help="Print test plan, wiring & flash commands")
+    parser.add_argument("--flash-cmd", action="store_true", help="Print wiring & OpenOCD/pyOCD/esptool commands")
+    parser.add_argument("--probe-csv", type=str, help="CSV with columns: net,ohms_to_gnd,volts[,continuity_ohms]")
     args = parser.parse_args()
 
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     print(f"[PogoForge HIL] Project={manifest['projectName']} Profile={manifest['profile']} Side={manifest['selectedSide']}")
     print(f"[PogoForge HIL] CAD Mirror Residual={manifest['mirrorResidualMaxMm']} mm | Pogo={manifest['pogoSeries']}")
 
+    if args.flash_cmd:
+        print_wiring_and_flash(manifest)
+        return 0
+
     steps = []
-    # Stage 1: Power-Rail Short-to-GND Pre-Power Check
+    # Stage 1: Power-Rail Short-to-GND & Powered Voltage Window Check
     for rail in manifest["powerRails"]:
+        vspec = (
+            f" & V in [{rail['expectedMinVolts']}, {rail['expectedMaxVolts']}]V when powered"
+            if rail.get("expectedMinVolts") is not None
+            else ""
+        )
         steps.append({
-            "stage": "POWER_SHORT_CHECK",
+            "stage": "POWER_RAIL_CHECK",
             "target": f"{rail['net']} ({rail['headerPin']})",
-            "criterion": f"R_to_GND >= {rail['expectedMinOhmsToGnd']} Ohm before applying power",
+            "criterion": f"R_to_GND >= {rail['expectedMinOhmsToGnd']} Ohm{vspec}",
         })
-    # Stage 2: Debug / Flash Interface Continuity Check
+    # Stage 2: Ground Reference Contact Check
+    for gnd in manifest["groundReferences"]:
+        steps.append({
+            "stage": "GND_CONTACT",
+            "target": f"{gnd['net']} ({gnd['headerPin']})",
+            "criterion": "R_to_GND <= 2.0 Ohm & |V| <= 0.15 V",
+        })
+    # Stage 3: Debug / Flash Interface Continuity & Isolation Check
     for dbg in manifest["debugInterface"]:
         steps.append({
             "stage": "DEBUG_CONTINUITY",
             "target": f"{dbg['category']}:{dbg['net']} ({dbg['headerPin']})",
-            "criterion": "Continuity < 2.0 Ohm & no short to adjacent header pin",
+            "criterion": "Probe continuity <= 2.0 Ohm & R_to_GND >= 50 Ohm",
         })
 
     if args.dry_run or not args.probe_csv:
         print(f"[PogoForge HIL] Planned verification steps: {len(steps)}")
         for i, st in enumerate(steps, 1):
             print(f"  {i:02d}. [{st['stage']}] {st['target']} -> {st['criterion']}")
-        if manifest["debugInterface"]:
-            print("[PogoForge HIL] Ready for DAPLink/OpenOCD/esptool flash once Stage 1 passes.")
+        print_wiring_and_flash(manifest)
         return 0
 
     failures = []
+    measured = {}
     with open(args.probe_csv, newline="", encoding="utf-8") as fh:
-        for row in csv.DictReader(fh):
-            net = row["net"].strip()
-            ohms = float(row.get("ohms_to_gnd", "9999"))
-            for rail in manifest["powerRails"]:
-                if rail["net"] == net and ohms < rail["expectedMinOhmsToGnd"]:
-                    failures.append(f"SHORT_RAIL: {net} R_to_GND={ohms} Ohm < {rail['expectedMinOhmsToGnd']} Ohm")
+        reader = csv.DictReader(fh)
+        cols = set(reader.fieldnames or [])
+        required = {"net", "ohms_to_gnd", "volts"}
+        if not required.issubset(cols):
+            print(f"[PogoForge HIL] FAIL: CSV missing required columns {sorted(required - cols)}")
+            return 2
+        for row in reader:
+            net = (row.get("net") or "").strip()
+            if not net:
+                continue
+            try:
+                ohms = float(row["ohms_to_gnd"])
+                volts = float(row["volts"])
+                cont_raw = (row.get("continuity_ohms") or "").strip()
+                cont = float(cont_raw) if cont_raw else None
+            except ValueError as exc:
+                failures.append(f"PARSE_ERROR: net={net}: {exc}")
+                continue
+            measured[net] = {"ohms": ohms, "volts": volts, "cont": cont}
+
+    if not measured:
+        print("[PogoForge HIL] FAIL: EMPTY_PROBE_CSV (0 measured rows)")
+        return 2
+
+    # Validate every required power rail (short-to-GND AND powered voltage window)
+    for rail in manifest["powerRails"]:
+        net = rail["net"]
+        if net not in measured:
+            failures.append(f"MISSING_POWER_RAIL: {net} ({rail['headerPin']}) absent from probe CSV")
+            continue
+        m = measured[net]
+        if m["ohms"] < rail["expectedMinOhmsToGnd"]:
+            failures.append(f"SHORT_RAIL: {net} R_to_GND={m['ohms']} Ohm < {rail['expectedMinOhmsToGnd']} Ohm")
+        vmin = rail.get("expectedMinVolts")
+        vmax = rail.get("expectedMaxVolts")
+        if vmin is not None and vmax is not None and m["volts"] > 0.05:
+            if m["volts"] < vmin or m["volts"] > vmax:
+                failures.append(f"VOLTAGE_OUT_OF_RANGE: {net} V={m['volts']}V outside [{vmin}, {vmax}]V")
+
+    # Validate ground reference probes
+    for gnd in manifest["groundReferences"]:
+        net = gnd["net"]
+        if net not in measured:
+            failures.append(f"MISSING_GND_PROBE: {net} ({gnd['headerPin']}) absent from probe CSV")
+            continue
+        m = measured[net]
+        if m["ohms"] > 2.0:
+            failures.append(f"OPEN_GND_PROBE: {net} R_to_GND={m['ohms']} Ohm > 2.0 Ohm")
+        if abs(m["volts"]) > 0.15:
+            failures.append(f"GND_OFFSET_FAULT: {net} V={m['volts']}V (expected |V| <= 0.15V)")
+
+    # Validate debug / flash interface probes
+    for dbg in manifest["debugInterface"]:
+        net = dbg["net"]
+        if net not in measured:
+            failures.append(f"MISSING_DEBUG_PIN: {net} ({dbg['headerPin']}) absent from probe CSV")
+            continue
+        m = measured[net]
+        if m["ohms"] < 50.0:
+            failures.append(f"DEBUG_SHORT_TO_GND: {net} R_to_GND={m['ohms']} Ohm < 50 Ohm")
+        if m["cont"] is not None and m["cont"] > 2.0:
+            failures.append(f"DEBUG_OPEN_CONTACT: {net} continuity={m['cont']} Ohm > 2.0 Ohm")
 
     if failures:
         print("[PogoForge HIL] FAIL:")
         for f in failures:
             print(f"  - {f}")
         return 2
-    print("[PogoForge HIL] PASS: All power rails and debug interfaces within limits.")
+    print(f"[PogoForge HIL] PASS: {len(measured)} measured net(s) passed power-rail, voltage, GND, and debug continuity gates.")
     return 0
 
 if __name__ == "__main__":

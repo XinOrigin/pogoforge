@@ -552,32 +552,30 @@ export function parsePcbFile(pcbFilePath: string, titleOverride?: string): Parse
   }
 
   // Fix rectangle Y-direction ambiguity on `["R", x, y, w, h]` outlines by validating against actual pads:
-  // If pads lie above `y` (`y .. y+h`) rather than below (`y-h .. y`), flip the rectangle vertical span.
+  // Checks both `+h` and `-h` vertical shifts and selects whichever encloses the most pads.
   if (outlinePoly.length === 4 && pads.length > 0) {
-    const b = bboxFromPoints(outlinePoly);
-    let insideCount = 0;
-    for (const p of pads) {
-      if (p.x >= b.minX - 50 && p.x <= b.maxX + 50 && p.y >= b.minY - 50 && p.y <= b.maxY + 50) {
-        insideCount += 1;
-      }
-    }
-    if (insideCount < pads.length * 0.3) {
-      const h = b.maxY - b.minY;
-      const shifted = outlinePoly.map((pt) => ({ x: pt.x, y: pt.y + h }));
-      const sb = bboxFromPoints(shifted);
-      let shiftedCount = 0;
+    const countInside = (poly: Point2D[]): number => {
+      const bb = bboxFromPoints(poly);
+      let cnt = 0;
       for (const p of pads) {
-        if (
-          p.x >= sb.minX - 50 &&
-          p.x <= sb.maxX + 50 &&
-          p.y >= sb.minY - 50 &&
-          p.y <= sb.maxY + 50
-        ) {
-          shiftedCount += 1;
+        if (p.x >= bb.minX - 50 && p.x <= bb.maxX + 50 && p.y >= bb.minY - 50 && p.y <= bb.maxY + 50) {
+          cnt += 1;
         }
       }
-      if (shiftedCount > insideCount) {
-        outlinePoly = shifted;
+      return cnt;
+    };
+    const b = bboxFromPoints(outlinePoly);
+    const baseCount = countInside(outlinePoly);
+    if (baseCount < pads.length * 0.3) {
+      const h = b.maxY - b.minY;
+      const up = outlinePoly.map((pt) => ({ x: pt.x, y: pt.y + h }));
+      const down = outlinePoly.map((pt) => ({ x: pt.x, y: pt.y - h }));
+      const upCount = countInside(up);
+      const downCount = countInside(down);
+      if (upCount >= downCount && upCount > baseCount) {
+        outlinePoly = up;
+      } else if (downCount > baseCount) {
+        outlinePoly = down;
       }
     }
   }

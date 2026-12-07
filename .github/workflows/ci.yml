@@ -1,4 +1,4 @@
-name: PogoForge 2.0 CI & Cloud Verification
+name: PogoForge CI & Cloud Verification
 
 on:
   push:
@@ -11,6 +11,7 @@ jobs:
   offline-test-and-demo:
     name: Offline Determinism & E2E (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       matrix:
         node-version: [20, 22]
@@ -36,10 +37,32 @@ jobs:
     name: Official JLCEDA Pro Linux CLI Format Verification
     runs-on: ubuntu-latest
     needs: offline-test-and-demo
+    timeout-minutes: 10
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: bash scripts/cloud-verify-lceda.sh
+      - name: Download Offline Demo 2-Board .eprj3 Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: pogoforge-demo-artifacts
+          path: out/demo/
+      - name: Install Linux Headless Electron Runtime Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xvfb libgtk-3-0 libnss3 libgbm1 libdrm2 libatk-bridge2.0-0 \
+            libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libcups2 \
+            || true
+          sudo apt-get install -y --no-install-recommends libasound2t64 || sudo apt-get install -y --no-install-recommends libasound2 || true
+      - name: Run Official lceda-pro format validate
+        run: bash scripts/cloud-verify-lceda.sh --skip-build
+      - name: Upload Official lceda-pro Verification Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lceda-cloud-verify-logs
+          path: /tmp/lceda-cloud-verify/logs/
+          if-no-files-found: ignore

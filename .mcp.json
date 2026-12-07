@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "pogoforge": {
+      "command": "node",
+      "args": ["dist/mcp/server.js"]
+    }
+  }
+}

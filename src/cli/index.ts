@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import { z } from 'zod';
 import {
   forgeFixture,
   loadProject,
@@ -12,13 +13,13 @@ import {
 } from '../index.js';
 
 function printHelp(): void {
-  console.log(`PogoForge 2.0 (探针工坊) — JLCEDA Pro (.eprj3) DFT & 1:1 Pogo-Pin Fixture Compiler
+  console.log(`PogoForge (探针工坊) — JLCEDA Pro (.eprj3) DFT & 1:1 Pogo-Pin Fixture Compiler
 
 Usage:
-  pogoforge info   <dut.eprj3|dir|file.epcb2> [--pcb <name>] [--json]
-  pogoforge plan   <dut.eprj3|dir|file.epcb2> [options]
-  pogoforge forge  <dut.eprj3|dir|file.epcb2> --out <dir> [options]
-  pogoforge verify <fixture-dir> [--dut <dut.eprj3>] [--min-pitch <mm>] [--json]
+  node dist/cli/index.js info   <dut.eprj3|dir|file.epcb2> [--pcb <name>] [--json]
+  node dist/cli/index.js plan   <dut.eprj3|dir|file.epcb2> [options]
+  node dist/cli/index.js forge  <dut.eprj3|dir|file.epcb2> --out <dir> [options]
+  node dist/cli/index.js verify <fixture-dir> [--dut <dut.eprj3>] [--min-pitch <mm>] [--json]
 
 Options:
   --profile <bringup|ict>       Probe profile (default: bringup)
@@ -26,7 +27,9 @@ Options:
   --pogo <P50|P75|P100>         Pogo pin series (default: P75)
   --pcb <name>                  Select specific .epcb2 when project has multiple PCBs
   --out <dir>                   Output directory for forged 2-board .eprj3 + BOM + SVG + scripts
-  --max-probes <N>              Cap maximum selected probes
+  --max-probes <N>              Cap maximum selected probes (positive integer)
+  --min-pitch <mm>              Override minimum probe pitch check in verify (auto-read from hil_manifest.json)
+  --dut <path>                  Original DUT .eprj3 path for POURED SHA-256 lock check in verify
   --allow-smd-pads              Opt-in override allowing populated SMD fillet probing (banned by default)
   --untent-vias                 Opt-in fab-assist mode allowing solder-mask tented vias
   --patch-dut                   Emit POURED-safe opt-in via-untent DUT copy alongside carrier
@@ -34,57 +37,190 @@ Options:
   --highspeed <file.json>       JSON map of high-speed net stub limits (mm)
   --json                        Emit machine-readable JSON output
 
+Examples:
+  node dist/cli/index.js plan  fixtures/ra6e2 --profile bringup --pogo P75
+  node dist/cli/index.js forge fixtures/ra6e2 --profile bringup --pogo P75 --out out/ra6e2-jig
+  node dist/cli/index.js forge fixtures/cybertrack-a4 --profile ict --pogo P50 --untent-vias --patch-dut --out out/cybertrack-ict
+  node dist/cli/index.js verify out/ra6e2-jig --dut fixtures/ra6e2
+
 Exit Codes:
   0  Success / verification passed
   2  Verification, DRC, or fixture constraint gate failed
-  3  Fatal input / malformed .eprj3/.epcb2 parse error
+  3  Fatal input / CLI argument / malformed .eprj3/.epcb2 error
 `);
 }
+
+const VALUE_FLAGS = new Set([
+  'pcb',
+  'profile',
+  'side',
+  'pogo',
+  'out',
+  'max-probes',
+  'min-pitch',
+  'dut',
+  'heights',
+  'highspeed',
+]);
+
+const BOOL_FLAGS = new Set([
+  'json',
+  'allow-smd-pads',
+  'untent-vias',
+  'patch-dut',
+  'help',
+]);
+
+const ALLOWED_FLAGS_BY_CMD: Record<string, Set<string>> = {
+  info: new Set(['pcb', 'json']),
+  plan: new Set([
+    'pcb',
+    'profile',
+    'side',
+    'pogo',
+    'max-probes',
+    'allow-smd-pads',
+    'untent-vias',
+    'heights',
+    'highspeed',
+    'json',
+  ]),
+  forge: new Set([
+    'pcb',
+    'out',
+    'profile',
+    'side',
+    'pogo',
+    'max-probes',
+    'allow-smd-pads',
+    'untent-vias',
+    'patch-dut',
+    'heights',
+    'highspeed',
+    'json',
+  ]),
+  verify: new Set(['dut', 'min-pitch', 'json']),
+};
+
+const CommonSolveFlagsSchema = z.object({
+  profile: z.enum(['bringup', 'ict']).default('bringup'),
+  side: z.enum(['auto', 'bottom', 'top', 'dual']).default('auto'),
+  pogo: z
+    .string()
+    .default('P75')
+    .transform((s) => s.toUpperCase())
+    .pipe(z.enum(['P50', 'P75', 'P100'])),
+  'max-probes': z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined ? undefined : Number(v)))
+    .refine((v) => v === undefined || (Number.isInteger(v) && v > 0), {
+      message: '--max-probes must be a positive integer',
+    }),
+  pcb: z.string().min(1).optional(),
+  out: z.string().min(1).optional(),
+  heights: z.string().min(1).optional(),
+  highspeed: z.string().min(1).optional(),
+  'allow-smd-pads': z.boolean().optional(),
+  'untent-vias': z.boolean().optional(),
+  'patch-dut': z.boolean().optional(),
+  json: z.boolean().optional(),
+});
+
+const VerifyFlagsSchema = z.object({
+  dut: z.string().min(1).optional(),
+  'min-pitch': z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined ? undefined : Number(v)))
+    .refine((v) => v === undefined || (Number.isFinite(v) && v > 0 && v <= 20), {
+      message: '--min-pitch must be a positive number (mm, <= 20)',
+    }),
+  json: z.boolean().optional(),
+});
 
 interface ParsedArgs {
   cmd: string;
   target: string;
   flags: Record<string, string | boolean>;
+  asJson: boolean;
+}
+
+class CliValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CliValidationError';
+  }
 }
 
 function parseArgs(argv: string[]): ParsedArgs {
   const rest = argv.slice(2);
+  const asJson = rest.includes('--json');
   const cmd = rest[0] ?? '--help';
   const flags: Record<string, string | boolean> = {};
   let target = '';
   for (let i = 1; i < rest.length; i++) {
     const tok = rest[i]!;
+    if (tok === '-h' || tok === '--help') {
+      flags.help = true;
+      continue;
+    }
     if (tok.startsWith('--')) {
       const key = tok.slice(2);
-      const next = rest[i + 1];
-      if (next && !next.startsWith('--')) {
+      if (VALUE_FLAGS.has(key)) {
+        const next = rest[i + 1];
+        if (!next || next.startsWith('--')) {
+          throw new CliValidationError(`Flag --${key} requires a value`);
+        }
         flags[key] = next;
         i += 1;
-      } else {
+      } else if (BOOL_FLAGS.has(key)) {
         flags[key] = true;
+      } else {
+        throw new CliValidationError(`Unknown flag: --${key}`);
       }
     } else if (!target) {
       target = tok;
+    } else {
+      throw new CliValidationError(`Unexpected extra positional argument: ${tok}`);
     }
   }
-  return { cmd, target, flags };
+  return { cmd, target, flags, asJson };
 }
 
-function loadJsonFile<T>(filePath: string | boolean | undefined): T | undefined {
-  if (typeof filePath !== 'string') return undefined;
+function assertAllowedFlags(cmd: string, flags: Record<string, string | boolean>): void {
+  const allowed = ALLOWED_FLAGS_BY_CMD[cmd];
+  if (!allowed) return;
+  for (const k of Object.keys(flags)) {
+    if (!allowed.has(k)) {
+      throw new CliValidationError(`Flag --${k} is not valid for command "${cmd}"`);
+    }
+  }
+}
+
+function loadJsonFile<T>(filePath: string | undefined): T | undefined {
+  if (!filePath) return undefined;
   return JSON.parse(fs.readFileSync(path.resolve(filePath), 'utf8')) as T;
 }
 
 function main(): number {
-  const { cmd, target, flags } = parseArgs(process.argv);
-  const asJson = Boolean(flags.json);
-
-  if (cmd === '--help' || cmd === '-h' || cmd === 'help' || !target) {
-    printHelp();
-    return cmd === '--help' || cmd === '-h' || cmd === 'help' ? 0 : 3;
-  }
-
+  const rawAsJson = process.argv.includes('--json');
   try {
+    const { cmd, target, flags, asJson } = parseArgs(process.argv);
+
+    if (cmd === '--help' || cmd === '-h' || cmd === 'help' || flags.help) {
+      printHelp();
+      return 0;
+    }
+
+    if (!ALLOWED_FLAGS_BY_CMD[cmd]) {
+      throw new CliValidationError(`Unknown command: ${cmd}`);
+    }
+    if (!target) {
+      throw new CliValidationError(`Command "${cmd}" requires a target path (run --help for usage)`);
+    }
+    assertAllowedFlags(cmd, flags);
+
     if (cmd === 'info') {
       const proj = loadProject(target, typeof flags.pcb === 'string' ? flags.pcb : undefined);
       const summary = {
@@ -111,63 +247,69 @@ function main(): number {
       return 0;
     }
 
-    const profile = (typeof flags.profile === 'string' ? flags.profile : 'bringup') as DftProfile;
-    const side = (typeof flags.side === 'string' ? flags.side : 'auto') as ProbeSideOption;
-    const pogo = (typeof flags.pogo === 'string' ? flags.pogo.toUpperCase() : 'P75') as PogoSeries;
-
-    if (cmd === 'plan') {
-      const res = planFixture({
-        inputPath: target,
-        pcbSelector: typeof flags.pcb === 'string' ? flags.pcb : undefined,
-        profile,
-        side,
-        pogo,
-        maxProbes: typeof flags['max-probes'] === 'string' ? Number(flags['max-probes']) : undefined,
-        allowSmdPads: Boolean(flags['allow-smd-pads']),
-        untentVias: Boolean(flags['untent-vias']),
-        heightOverrides: loadJsonFile(flags.heights),
-        highSpeedOverrides: loadJsonFile(flags.highspeed),
-      });
-      if (asJson) {
-        console.log(JSON.stringify(res, null, 2));
-      } else {
-        console.log(`[PogoForge 2.0 PLAN] ${res.projectName} (${res.pcbTitle}) | ${res.boardSizeMm.width}x${res.boardSizeMm.height} mm`);
-        console.log(`  Profile: ${res.plan.profile} | Side: ${res.plan.selectedSide} (req: ${res.plan.requestedSide}) | Pogo: ${res.plan.pogoSpec.series}`);
-        console.log(`  Coverage: ${res.plan.probedNetsCount}/${res.plan.targetNetsCount} nets (${res.plan.coveragePct}%) | Infeasible: ${res.plan.infeasible.length}`);
-        console.log(`  Force: ${res.plan.mechanics.totalSpringForceKgf} kgf | Centroid Drift: ${res.plan.mechanics.centroidDriftMm} mm (${res.plan.mechanics.centroidDriftPct}%) | Support Posts: ${res.plan.supportPosts.length}`);
-        console.log(`  Bridge: ${res.bridge.mode} (${res.bridge.reason})`);
-        for (const w of res.plan.warnings) console.log(`  [WARN] ${w}`);
+    if (cmd === 'plan' || cmd === 'forge') {
+      const parsed = CommonSolveFlagsSchema.safeParse(flags);
+      if (!parsed.success) {
+        const msg = parsed.error.issues
+          .map((iss) => `${iss.path.join('.') || 'args'}: ${iss.message}`)
+          .join('; ');
+        throw new CliValidationError(msg);
       }
-      return 0;
-    }
+      const v = parsed.data;
+      const profile: DftProfile = v.profile;
+      const side: ProbeSideOption = v.side;
+      const pogo: PogoSeries = v.pogo;
 
-    if (cmd === 'forge') {
+      if (cmd === 'plan') {
+        const res = planFixture({
+          inputPath: target,
+          pcbSelector: v.pcb,
+          profile,
+          side,
+          pogo,
+          maxProbes: v['max-probes'],
+          allowSmdPads: Boolean(v['allow-smd-pads']),
+          untentVias: Boolean(v['untent-vias']),
+          heightOverrides: loadJsonFile(v.heights),
+          highSpeedOverrides: loadJsonFile(v.highspeed),
+        });
+        if (asJson) {
+          console.log(JSON.stringify(res, null, 2));
+        } else {
+          console.log(`[PogoForge PLAN] ${res.projectName} (${res.pcbTitle}) | ${res.boardSizeMm.width}x${res.boardSizeMm.height} mm`);
+          console.log(`  Profile: ${res.plan.profile} | Side: ${res.plan.selectedSide} (req: ${res.plan.requestedSide}) | Pogo: ${res.plan.pogoSpec.series}`);
+          console.log(`  Coverage: ${res.plan.probedNetsCount}/${res.plan.targetNetsCount} nets (${res.plan.coveragePct}%) | Infeasible: ${res.plan.infeasible.length}`);
+          console.log(`  Force: ${res.plan.mechanics.totalSpringForceKgf} kgf | Centroid Drift: ${res.plan.mechanics.centroidDriftMm} mm (${res.plan.mechanics.centroidDriftPct}%) | Support Posts: ${res.plan.supportPosts.length}`);
+          console.log(`  Bridge: ${res.bridge.mode} (${res.bridge.reason})`);
+          for (const w of res.plan.warnings) console.log(`  [WARN] ${w}`);
+        }
+        return 0;
+      }
+
       const outDir =
-        typeof flags.out === 'string'
-          ? flags.out
-          : path.resolve(process.cwd(), 'out', `${path.basename(target, path.extname(target))}-${profile}`);
+        v.out ?? path.resolve(process.cwd(), 'out', `${path.basename(target, path.extname(target))}-${profile}`);
       const res = forgeFixture({
         inputPath: target,
-        pcbSelector: typeof flags.pcb === 'string' ? flags.pcb : undefined,
+        pcbSelector: v.pcb,
         outputDir: outDir,
         profile,
         side,
         pogo,
-        maxProbes: typeof flags['max-probes'] === 'string' ? Number(flags['max-probes']) : undefined,
-        allowSmdPads: Boolean(flags['allow-smd-pads']),
-        untentVias: Boolean(flags['untent-vias']),
-        patchDut: Boolean(flags['patch-dut']),
-        heightOverrides: loadJsonFile(flags.heights),
-        highSpeedOverrides: loadJsonFile(flags.highspeed),
+        maxProbes: v['max-probes'],
+        allowSmdPads: Boolean(v['allow-smd-pads']),
+        untentVias: Boolean(v['untent-vias']),
+        patchDut: Boolean(v['patch-dut']),
+        heightOverrides: loadJsonFile(v.heights),
+        highSpeedOverrides: loadJsonFile(v.highspeed),
       });
       if (asJson) {
         console.log(JSON.stringify(res, null, 2));
       } else {
-        console.log(`[PogoForge 2.0 FORGE] ${res.ok ? 'PASS' : 'FAIL'} — ${res.projectName} (${res.plan.profile}/${res.plan.pogoSpec.series})`);
+        console.log(`[PogoForge FORGE] ${res.ok ? 'PASS' : 'FAIL'} — ${res.projectName} (${res.plan.profile}/${res.plan.pogoSpec.series})`);
         console.log(`  2-Board .eprj3: ${res.emitted.manifestPath}`);
         console.log(`  Carrier PCB (${res.layout.layerCount}L): ${res.layout.carrierWidthMm}x${res.layout.carrierHeightMm} mm | JLCPCB <=100x100: ${res.layout.fitsJlc100x100Cap}`);
-        console.log(`  FR4 Locating Plate: cavity ${res.emitted.guidePlateStats.cavityWidthMm}x${res.emitted.guidePlateStats.cavityHeightMm} mm (+${res.emitted.guidePlateStats.slipFitMm}mm slip, D${res.emitted.guidePlateStats.dogboneDiameterMm}mm dogbones)`);
-        console.log(`  Probes: ${res.plan.probedNetsCount}/${res.plan.targetNetsCount} (${res.plan.coveragePct}%) | Routed: ${res.layout.routedNets.length} | Unrouted: ${res.layout.unroutedNets.length}`);
+        console.log(`  FR4 Locating Cradle (${res.emitted.guidePlateStats.cavityShape}): cavity ${res.emitted.guidePlateStats.cavityWidthMm}x${res.emitted.guidePlateStats.cavityHeightMm} mm (+${res.emitted.guidePlateStats.slipFitMm}mm slip, ${res.emitted.guidePlateStats.dogboneCornerCount}x Ø${res.emitted.guidePlateStats.dogboneDiameterMm}mm dogbones, min throat ${res.emitted.guidePlateStats.minDogboneThroatMm}mm)`);
+        console.log(`  Probes: ${res.plan.probedNetsCount}/${res.plan.targetNetsCount} (${res.plan.coveragePct}%) | Routed: ${res.layout.routedNets.length} | Unrouted: ${res.layout.unroutedNets.length} | HV-Logic-Safe: ${!res.layout.pinoutSafety.highVoltageAdjacentToLogic}`);
         console.log(`  Disk Round-Trip CAD Residual: ${res.verification.roundTripMaxResidualMm.toFixed(3)} mm | DUT POURED Locked: ${res.verification.dutPouredLocked}`);
         console.log(`  Dual-Gate Validate: carrier=${res.verification.carrierGate.ok} (err=${res.verification.carrierGate.summary.totalErrors}), guide=${res.verification.guidePlateGate.ok} (err=${res.verification.guidePlateGate.summary.totalErrors})`);
         console.log(`  BOM: ${res.artifacts.bomCsvPath}`);
@@ -178,29 +320,36 @@ function main(): number {
     }
 
     if (cmd === 'verify') {
+      const parsed = VerifyFlagsSchema.safeParse(flags);
+      if (!parsed.success) {
+        const msg = parsed.error.issues
+          .map((iss) => `${iss.path.join('.') || 'args'}: ${iss.message}`)
+          .join('; ');
+        throw new CliValidationError(msg);
+      }
       const res = verifyFixture(target, {
-        dutPath: typeof flags.dut === 'string' ? flags.dut : undefined,
-        minPitchMm: typeof flags['min-pitch'] === 'string' ? Number(flags['min-pitch']) : undefined,
+        dutPath: parsed.data.dut,
+        minPitchMm: parsed.data['min-pitch'],
       });
       if (asJson) {
         console.log(JSON.stringify(res, null, 2));
       } else {
-        console.log(`[PogoForge 2.0 VERIFY] ${res.ok ? 'PASS' : 'FAIL'} — ${res.fixtureDir}`);
+        console.log(`[PogoForge VERIFY] ${res.ok ? 'PASS' : 'FAIL'} — ${res.fixtureDir}`);
         console.log(`  Manifest: ${res.manifestValid} | Carrier Gate: ${res.carrierGate.ok} (err=${res.carrierGate.summary.totalErrors}) | Guide Gate: ${res.guidePlateGate.ok} (err=${res.guidePlateGate.summary.totalErrors})`);
         console.log(`  Pitch Violations: ${res.probeSpacingViolations.length} | Fault Codes: ${res.faultCodes.join(', ') || 'NONE'}`);
       }
       return res.ok ? 0 : 2;
     }
 
-    console.error(JSON.stringify({ ok: false, code: 'UNKNOWN_COMMAND', message: `Unknown command: ${cmd}` }));
-    return 3;
+    throw new CliValidationError(`Unknown command: ${cmd}`);
   } catch (err) {
-    const payload = {
-      ok: false,
-      code: 'FATAL_INPUT_ERROR',
-      message: (err as Error).message,
-    };
-    console.error(JSON.stringify(payload, null, 2));
+    const code = err instanceof CliValidationError ? 'CLI_VALIDATION_ERROR' : 'FATAL_INPUT_ERROR';
+    const message = (err as Error).message;
+    if (rawAsJson) {
+      console.error(JSON.stringify({ ok: false, code, message }, null, 2));
+    } else {
+      console.error(`[PogoForge ERROR] ${code}: ${message}`);
+    }
     return 3;
   }
 }

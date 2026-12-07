@@ -31,8 +31,11 @@ export type PogoSeries = 'P50' | 'P75' | 'P100';
 export interface PogoSpec {
   series: PogoSeries;
   pogoPart: string;
+  pogoCrownPart: string;
   receptaclePart: string;
-  lcscPart: string;
+  receptacleSku: string;
+  pogoSku: string;
+  pogoCrownSku: string;
   minPitchMm: number;
   drillMm: number;
   /** Trimmed carrier pad diameter (A5 verified: P75 1.85 mm allows 2 tracks/layer between 2.54 mm headers). */
@@ -41,6 +44,7 @@ export interface PogoSpec {
   springForceG: number;
   workingHeightMm: number;
   standoffMm: number;
+  supportPostHeightMm: number;
   standoffPart: string;
   maxComponentClearanceMm: number;
 }
@@ -49,45 +53,57 @@ export const POGO_SPECS: Record<PogoSeries, PogoSpec> = {
   P50: {
     series: 'P50',
     pogoPart: 'P50-B1',
+    pogoCrownPart: 'P50-H2',
     receptaclePart: 'R50-1W',
-    lcscPart: 'C2906438',
+    receptacleSku: 'MPN:R50-1W',
+    pogoSku: 'MPN:P50-B1',
+    pogoCrownSku: 'MPN:P50-H2',
     minPitchMm: 1.27,
-    drillMm: 0.9,
-    padDiameterMm: 1.45,
+    drillMm: 0.86,
+    padDiameterMm: 1.12,
     guideHoleMm: 1.05,
     springForceG: 75,
     workingHeightMm: 13.5,
     standoffMm: 12.0,
+    supportPostHeightMm: 13.5,
     standoffPart: 'M3x12 Brass Hex Standoff',
     maxComponentClearanceMm: 2.5,
   },
   P75: {
     series: 'P75',
     pogoPart: 'P75-E2',
+    pogoCrownPart: 'P75-H2',
     receptaclePart: 'R75-3W',
-    lcscPart: 'C2906441',
+    receptacleSku: 'MPN:R75-3W',
+    pogoSku: 'MPN:P75-E2',
+    pogoCrownSku: 'MPN:P75-H2',
     minPitchMm: 1.91,
     drillMm: 1.3,
-    padDiameterMm: 1.85,
+    padDiameterMm: 1.72,
     guideHoleMm: 1.45,
     springForceG: 100,
     workingHeightMm: 15.5,
     standoffMm: 14.0,
+    supportPostHeightMm: 15.5,
     standoffPart: 'M3x14 Brass Hex Standoff',
     maxComponentClearanceMm: 3.2,
   },
   P100: {
     series: 'P100',
     pogoPart: 'P100-E2',
+    pogoCrownPart: 'P100-H2',
     receptaclePart: 'R100-4W',
-    lcscPart: 'C2906444',
+    receptacleSku: 'MPN:R100-4W',
+    pogoSku: 'MPN:P100-E2',
+    pogoCrownSku: 'MPN:P100-H2',
     minPitchMm: 2.54,
     drillMm: 1.7,
-    padDiameterMm: 2.35,
+    padDiameterMm: 2.25,
     guideHoleMm: 1.85,
     springForceG: 180,
     workingHeightMm: 24.5,
     standoffMm: 22.0,
+    supportPostHeightMm: 24.5,
     standoffPart: 'M3x22 Brass Hex Standoff',
     maxComponentClearanceMm: 4.3,
   },
@@ -112,6 +128,8 @@ export interface ProbeCandidate {
   x: number; // mil
   y: number; // mil
   targetDiameterMm: number;
+  holeDiameterMm: number;
+  recommendedTip: string;
   estimatedStubMm: number;
   requiresUntentPatch: boolean;
   warnings: string[];
@@ -216,12 +234,19 @@ function estimateStubMmForFeature(
   return minDistMil === Infinity ? 0 : round3(milToMm(minDistMil));
 }
 
+function pointToBBoxDist(pt: Point2D, box: BBox): number {
+  const dx = pt.x < box.minX ? box.minX - pt.x : pt.x > box.maxX ? pt.x - box.maxX : 0;
+  const dy = pt.y < box.minY ? box.minY - pt.y : pt.y > box.maxY ? pt.y - box.maxY : 0;
+  return Math.hypot(dx, dy);
+}
+
 function collectCandidatesForSide(
   pcb: ParsedPcb,
   targetNets: ClassifiedNet[],
   side: 'bottom' | 'top',
   opts: DftSolveOptions,
   keepoutModel: KeepoutModel,
+  spec: PogoSpec,
 ): {
   byNet: Map<string, ProbeCandidate[]>;
   blockedReasons: Map<string, { reason: InfeasibilityReason; detail: string; seen: number }>;
@@ -342,6 +367,13 @@ function collectCandidatesForSide(
       }
 
       const targetDiamMm = round3(milToMm(Math.min(pad.width, pad.height)));
+      const holeDiamMm = round3(milToMm(pad.holeDiameter));
+      const isThroughHole = pad.holeDiameter > 0;
+      if (isThroughHole) {
+        warnings.push(
+          `THT_CROWN_TIP: pad has Ø${holeDiamMm.toFixed(2)} mm barrel; use crown/serrated tip (${spec.pogoCrownPart}) so pin seats on annular ring instead of plunging into unpopulated hole`,
+        );
+      }
       valid.push({
         candidateId: `pad:${pad.id}:${side}`,
         netName: net.netName,
@@ -355,6 +387,8 @@ function collectCandidatesForSide(
         x: pad.x,
         y: pad.y,
         targetDiameterMm: targetDiamMm,
+        holeDiameterMm: holeDiamMm,
+        recommendedTip: isThroughHole ? spec.pogoCrownPart : spec.pogoPart,
         estimatedStubMm: stubMm,
         requiresUntentPatch: false,
         warnings,
@@ -410,6 +444,8 @@ function collectCandidatesForSide(
         x: via.x,
         y: via.y,
         targetDiameterMm: round3(milToMm(via.viaDiameter)),
+        holeDiameterMm: round3(milToMm(via.holeDiameter)),
+        recommendedTip: spec.pogoPart,
         estimatedStubMm: stubMm,
         requiresUntentPatch: !isAlreadyUnmasked,
         warnings: isAlreadyUnmasked
@@ -445,6 +481,7 @@ function selectProbesGreedy2Opt(
   blockedByNet: Map<string, { reason: InfeasibilityReason; detail: string; seen: number }>,
   spec: PogoSpec,
   boardCenterMil: Point2D,
+  ipcStackupMm: number,
   maxProbes?: number,
 ): {
   selected: SelectedProbe[];
@@ -563,14 +600,13 @@ function selectProbesGreedy2Opt(
       a.cand.x - b.cand.x,
   );
 
-  const ipcStackupMm = 0.35;
   const selected: SelectedProbe[] = chosen.map((item, idx) => ({
     ...item.cand,
     probeIndex: idx + 1,
     probeRef: `TP${idx + 1}`,
     category: item.net.bringupCategory,
     springForceG: spec.springForceG,
-    toleranceBudgetPass: item.cand.targetDiameterMm >= ipcStackupMm * 2 + 0.15, // >= 0.85 mm reliable target
+    toleranceBudgetPass: item.cand.targetDiameterMm >= ipcStackupMm * 2 + 0.15,
   }));
 
   return { selected, infeasible };
@@ -616,9 +652,8 @@ function placeSupportPosts(
 
       let minCompDist = Infinity;
       for (const comp of pcb.components) {
-        const cx = (comp.bbox.minX + comp.bbox.maxX) / 2;
-        const cy = (comp.bbox.minY + comp.bbox.maxY) / 2;
-        const d = dist2D(pt, { x: cx, y: cy });
+        // Measure distance to full component body bbox (not just bbox center!) so Ø3.0mm post never collides with ICs/connectors
+        const d = pointToBBoxDist(pt, comp.bbox);
         if (d < minCompDist) minCompDist = d;
       }
       if (minCompDist < minCompClearMil) continue;
@@ -677,6 +712,8 @@ export function solveDftPlan(
   };
   const boardDiagMm = Math.max(1, milToMm(Math.hypot(b.maxX - b.minX, b.maxY - b.minY)));
 
+  const ipcStackupMm = pcb.npthHoles.length >= 2 ? 0.25 : 0.35;
+
   const buildForSide = (side: 'bottom' | 'top') => {
     const ko = buildKeepoutModel(
       pcb,
@@ -685,13 +722,14 @@ export function solveDftPlan(
       options.heightOverrides,
       options.mlccKeepoutMm ?? 2.5,
     );
-    const { byNet, blockedReasons } = collectCandidatesForSide(pcb, targetNets, side, options, ko);
+    const { byNet, blockedReasons } = collectCandidatesForSide(pcb, targetNets, side, options, ko, spec);
     const res = selectProbesGreedy2Opt(
       targetNets,
       byNet,
       blockedReasons,
       spec,
       boardCenterMil,
+      ipcStackupMm,
       options.maxProbes,
     );
     return { side, ko, ...res };
@@ -727,13 +765,14 @@ export function solveDftPlan(
       options.heightOverrides,
       options.mlccKeepoutMm ?? 2.5,
     );
-    const topCands = collectCandidatesForSide(pcb, remaining, 'top', options, koTop);
+    const topCands = collectCandidatesForSide(pcb, remaining, 'top', options, koTop, spec);
     const topRes = selectProbesGreedy2Opt(
       remaining,
       topCands.byNet,
       topCands.blockedReasons,
       spec,
       boardCenterMil,
+      ipcStackupMm,
       options.maxProbes ? Math.max(0, options.maxProbes - bot.selected.length) : undefined,
     );
     selectedSide = 'dual';
@@ -801,12 +840,12 @@ export function solveDftPlan(
   const toleranceBudgetWarnings = probes.filter((p) => !p.toleranceBudgetPass).length;
   if (toleranceBudgetWarnings > 0) {
     warnings.push(
-      `IPC_TOLERANCE_BUDGET: ${toleranceBudgetWarnings} probe target(s) have pad diameter < 0.85 mm relative to +/-0.35 mm mechanical fixture stackup`,
+      `IPC_TOLERANCE_BUDGET: ${toleranceBudgetWarnings} probe target(s) have pad diameter < ${(ipcStackupMm * 2 + 0.15).toFixed(2)} mm relative to +/-${ipcStackupMm} mm mechanical fixture stackup`,
     );
   }
   if (pcb.npthHoles.length < 2) {
     warnings.push(
-      `DUT_LOW_NPTH: DUT has ${pcb.npthHoles.length} NPTH tooling hole(s) (<2); generated 1.6 mm FR4 perimeter-cradle locating plate with +0.20 mm slip fit & Ø2.0 mm dogbone corner reliefs for mechanical registration`,
+      `DUT_LOW_NPTH: DUT has ${pcb.npthHoles.length} NPTH tooling hole(s) (<2); generated 1.6 mm FR4 perimeter-cradle locating plate with +0.20 mm slip fit & Ø2.0 mm CNC dogbone corner reliefs for mechanical registration`,
     );
   }
   if (pcb.stackup.assumedProfile) {
@@ -815,7 +854,7 @@ export function solveDftPlan(
 
   const supportPosts = placeSupportPosts(pcb, probes, keepoutModel, totalSpringForceKgf);
   const coveragePct =
-    targetNets.length > 0 ? round3((probes.length / targetNets.length) * 100) : 100;
+    targetNets.length > 0 ? round3((probes.length / targetNets.length) * 100) : 0;
 
   return {
     profile: options.profile,
@@ -836,7 +875,7 @@ export function solveDftPlan(
       centroidDriftMm,
       centroidDriftPct,
       minInterProbePitchMm,
-      ipcToleranceStackupMm: 0.35,
+      ipcToleranceStackupMm: ipcStackupMm,
       toleranceBudgetWarnings,
       dutNpthCount: pcb.npthHoles.length,
       alignmentStrategy:

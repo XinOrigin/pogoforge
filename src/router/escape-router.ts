@@ -63,6 +63,13 @@ export interface CarrierVia {
   viaDiameterMil: number;
 }
 
+export interface HeaderPinoutSafety {
+  highVoltageAdjacentToLogic: boolean;
+  gndGuardPresent: boolean;
+  swdContiguousBlock: string[];
+  notes: string[];
+}
+
 export interface CarrierLayoutPlan {
   carrierWidthMil: number;
   carrierHeightMil: number;
@@ -76,6 +83,7 @@ export interface CarrierLayoutPlan {
   copperLayers: number[];
   probes: CarrierProbePad[];
   headers: CarrierHeaderGroup[];
+  pinoutSafety: HeaderPinoutSafety;
   mountingHoles: Array<{ id: string; x: number; y: number; drillMil: number; padMil: number }>;
   supportPostHoles: Array<{ id: string; x: number; y: number; drillMil: number; padMil: number }>;
   tracks: CarrierTrack[];
@@ -318,11 +326,81 @@ export function buildCarrierLayout(
     }
   }
 
-  // Sort monotonically along each edge so river lines never cross
-  buckets.TOP.sort((a, b) => a.x - b.x || b.y - a.y);
-  buckets.BOTTOM.sort((a, b) => a.x - b.x || a.y - b.y);
-  buckets.LEFT.sort((a, b) => a.y - b.y || a.x - b.x);
-  buckets.RIGHT.sort((a, b) => a.y - b.y || b.x - a.x);
+  // Sort pins along each edge:
+  // - For bringup jigs, enforce hardware-safe functional grouping:
+  //   [SWD/JTAG -> RESET/BOOT -> UART -> other 3.3V signals -> GND guard -> 3V3 -> +5V/VBUS/VIN]
+  //   so >=5V rails NEVER sit adjacent to 3.3V SWDIO/SWCLK/UART logic pins!
+  // - For dense multi-edge ICT boards, sort monotonically along each edge so river lines minimize crossings.
+  const selectedProbeByRef = new Map<string, SelectedProbe>(probesList.map((p) => [p.probeRef, p]));
+  const isHighVoltageNet = (netName: string): boolean =>
+    /(^|[^0-9A-Z])(\+?5V|VBUS|USB_VBUS|VIN|V_IN|12V|24V|VBAT|VEXT)([^0-9A-Z]|$)/i.test(netName);
+  const isLogicDebugNet = (netName: string, cat: string | null | undefined): boolean =>
+    cat === 'SWD_JTAG' ||
+    cat === 'RESET_BOOT' ||
+    cat === 'UART_DEBUG' ||
+    /(SWDIO|SWCLK|SWO|TMS|TCK|TDI|TDO|NRST|RESET|TXD?|RXD?|BOOT|IO0)/i.test(netName);
+
+  const bringupPinRank = (cp: CarrierProbePad): [number, number, string] => {
+    const sp = selectedProbeByRef.get(cp.probeRef);
+    const cat = sp?.category ?? null;
+    const u = cp.netName.toUpperCase();
+    if (cat === 'SWD_JTAG') {
+      if (u.includes('SWDIO') || u.includes('TMS')) return [10, 0, u];
+      if (u.includes('SWCLK') || u.includes('TCK')) return [10, 1, u];
+      if (u.includes('SWO') || u.includes('TDO')) return [10, 2, u];
+      return [10, 3, u];
+    }
+    if (cat === 'RESET_BOOT') {
+      if (u.includes('NRST') || u.includes('RST') || u.includes('RESET')) return [20, 0, u];
+      return [20, 1, u];
+    }
+    if (cat === 'UART_DEBUG') {
+      if (u.includes('TX')) return [30, 0, u];
+      if (u.includes('RX')) return [30, 1, u];
+      return [30, 2, u];
+    }
+    if (cat === 'GROUND') return [50, 0, u];
+    if (cat === 'POWER') {
+      if (isHighVoltageNet(cp.netName)) return [70, 0, u];
+      return [60, 0, u];
+    }
+    return [40, 0, u];
+  };
+
+  const sortBucket = (
+    list: CarrierProbePad[],
+    monotonicCmp: (a: CarrierProbePad, b: CarrierProbePad) => number,
+    horizontalEdge: boolean,
+  ) => {
+    if (plan.profile === 'bringup') {
+      // Choose [SWD.. -> GND -> Power] vs reversed [Power -> GND -> ..SWD] to match the natural X/Y side
+      // of SWD vs Power pads on the board, avoiding 180-deg bus crossovers while preserving 100% HV/logic isolation!
+      const swdCoords: number[] = [];
+      const pwrCoords: number[] = [];
+      for (const cp of list) {
+        const cat = selectedProbeByRef.get(cp.probeRef)?.category;
+        const coord = horizontalEdge ? cp.x : cp.y;
+        if (cat === 'SWD_JTAG' || cat === 'RESET_BOOT') swdCoords.push(coord);
+        else if (cat === 'POWER') pwrCoords.push(coord);
+      }
+      const avg = (arr: number[]) => (arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : 0);
+      const reverseGroups = swdCoords.length > 0 && pwrCoords.length > 0 && avg(swdCoords) > avg(pwrCoords);
+
+      list.sort((a, b) => {
+        const ra = bringupPinRank(a);
+        const rb = bringupPinRank(b);
+        const grpDiff = reverseGroups ? rb[0] - ra[0] : ra[0] - rb[0];
+        return grpDiff || ra[1] - rb[1] || ra[2].localeCompare(rb[2]);
+      });
+    } else {
+      list.sort(monotonicCmp);
+    }
+  };
+
+  sortBucket(buckets.TOP, (a, b) => a.x - b.x || b.y - a.y, true);
+  sortBucket(buckets.BOTTOM, (a, b) => a.x - b.x || a.y - b.y, true);
+  sortBucket(buckets.LEFT, (a, b) => a.y - b.y || a.x - b.x, false);
+  sortBucket(buckets.RIGHT, (a, b) => a.y - b.y || b.x - a.x, false);
 
   const headers: CarrierHeaderGroup[] = [];
   const headerEdgeInset = mmToMil(4.5);
@@ -384,6 +462,61 @@ export function buildCarrierLayout(
   emitEdgeHeader('TOP', buckets.TOP);
   emitEdgeHeader('LEFT', buckets.LEFT);
   emitEdgeHeader('RIGHT', buckets.RIGHT);
+
+  // Audit header pinout safety (verify no >=5V power rail abuts 3.3V SWD/UART/RESET pins)
+  let highVoltageAdjacentToLogic = false;
+  let gndGuardPresent = false;
+  const swdContiguousBlock: string[] = [];
+  const safetyNotes: string[] = [];
+  for (const h of headers) {
+    let minLogicIdx = Infinity;
+    let maxLogicIdx = -1;
+    let minPwrIdx = Infinity;
+    let maxPwrIdx = -1;
+    const gndIndices: number[] = [];
+    for (let i = 0; i < h.pins.length; i++) {
+      const cur = h.pins[i]!;
+      const curCat = selectedProbeByRef.get(cur.probeRef)?.category ?? null;
+      if (curCat === 'SWD_JTAG' || curCat === 'RESET_BOOT') {
+        swdContiguousBlock.push(`${cur.headerRef}.${cur.pinNum}:${cur.netName}`);
+      }
+      if (isLogicDebugNet(cur.netName, curCat)) {
+        if (i < minLogicIdx) minLogicIdx = i;
+        if (i > maxLogicIdx) maxLogicIdx = i;
+      }
+      if (curCat === 'POWER') {
+        if (i < minPwrIdx) minPwrIdx = i;
+        if (i > maxPwrIdx) maxPwrIdx = i;
+      }
+      if (curCat === 'GROUND') gndIndices.push(i);
+      if (i + 1 < h.pins.length) {
+        const nxt = h.pins[i + 1]!;
+        const nxtCat = selectedProbeByRef.get(nxt.probeRef)?.category ?? null;
+        if (
+          (isHighVoltageNet(cur.netName) && isLogicDebugNet(nxt.netName, nxtCat)) ||
+          (isHighVoltageNet(nxt.netName) && isLogicDebugNet(cur.netName, curCat))
+        ) {
+          highVoltageAdjacentToLogic = true;
+          safetyNotes.push(`ADJACENT_HV_LOGIC: ${cur.headerRef}.${cur.pinNum}(${cur.netName}) next to ${nxt.headerRef}.${nxt.pinNum}(${nxt.netName})`);
+        }
+      }
+    }
+    if (
+      gndIndices.some(
+        (gi) =>
+          (maxLogicIdx >= 0 && minPwrIdx < Infinity && gi > maxLogicIdx && gi < minPwrIdx) ||
+          (maxPwrIdx >= 0 && minLogicIdx < Infinity && gi > maxPwrIdx && gi < minLogicIdx),
+      )
+    ) {
+      gndGuardPresent = true;
+    }
+  }
+  const pinoutSafety: HeaderPinoutSafety = {
+    highVoltageAdjacentToLogic,
+    gndGuardPresent,
+    swdContiguousBlock,
+    notes: safetyNotes,
+  };
 
   // Build unified PTH obstacle list (every probe pad, header pin, and M3 hole pierces all layers!)
   const headerPadRadiusMil = mmToMil(1.65) / 2;
@@ -484,12 +617,32 @@ export function buildCarrierLayout(
         }
       }
     } else {
+      // L-shapes and 45-deg octilinear elbows for LEFT/RIGHT edge headers
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const diag = Math.min(Math.abs(dx), Math.abs(dy));
+      if (diag > 1) {
+        candidatePaths.push([
+          start,
+          { x: start.x + Math.sign(dx) * diag, y: start.y + Math.sign(dy) * diag },
+          end,
+        ]);
+        candidatePaths.push([
+          start,
+          { x: end.x - Math.sign(dx) * diag, y: end.y - Math.sign(dy) * diag },
+          end,
+        ]);
+      }
       candidatePaths.push([start, { x: end.x, y: start.y }, end]);
       candidatePaths.push([start, { x: start.x, y: end.y }, end]);
       for (const jog of jogSteps) {
         const xLane = midX + jog;
         if (xLane > mmToMil(2) && xLane < carrierW - mmToMil(2)) {
           candidatePaths.push([start, { x: xLane, y: start.y }, { x: xLane, y: end.y }, end]);
+        }
+        const yLane = start.y + jog;
+        if (yLane > mmToMil(2) && yLane < carrierH - mmToMil(2)) {
+          candidatePaths.push([start, { x: start.x, y: yLane }, { x: end.x, y: yLane }, end]);
         }
       }
     }
@@ -524,10 +677,10 @@ export function buildCarrierLayout(
     return null;
   };
 
-  // Coarse 0.30 mm (~11.81 mil) multi-layer octilinear Dijkstra router for congested pins (A5 verified!)
+  // Coarse 0.32 mm (~12.60 mil) multi-layer octilinear Dijkstra router for congested pins (A5 verified!)
   const gridStepMil = mmToMil(0.32);
-  const cols = Math.min(420, Math.max(20, Math.ceil(carrierW / gridStepMil) + 1));
-  const rows = Math.min(420, Math.max(20, Math.ceil(carrierH / gridStepMil) + 1));
+  const cols = Math.min(460, Math.max(20, Math.ceil(carrierW / gridStepMil) + 1));
+  const rows = Math.min(460, Math.max(20, Math.ceil(carrierH / gridStepMil) + 1));
   const numLayers = copperLayers.length;
   const layerSize = cols * rows;
   const totalNodes = numLayers * layerSize;
@@ -555,7 +708,7 @@ export function buildCarrierLayout(
     if (lIdx === -1) return;
     const nIdx = getNetIdx(t.netName);
     const steps = Math.max(1, Math.ceil(dist2D({ x: t.x1, y: t.y1 }, { x: t.x2, y: t.y2 }) / (gridStepMil * 0.5)));
-    const infl = Math.max(1, Math.ceil((t.widthMil + clearMil) / gridStepMil));
+    const infl = Math.max(1, Math.floor((t.widthMil / 2 + traceWidthMil / 2 + clearMil) / gridStepMil));
     for (let s = 0; s <= steps; s++) {
       const fx = t.x1 + ((t.x2 - t.x1) * s) / steps;
       const fy = t.y1 + ((t.y2 - t.y1) * s) / steps;
@@ -573,6 +726,24 @@ export function buildCarrierLayout(
     }
   };
 
+  const markViaOnGrid = (v: CarrierVia) => {
+    const nIdx = getNetIdx(v.netName);
+    const vc = toCol(v.x);
+    const vr = toRow(v.y);
+    const rCells = Math.max(1, Math.ceil((v.viaDiameterMil / 2 + traceWidthMil / 2 + clearMil) / gridStepMil));
+    for (let l = 0; l < numLayers; l++) {
+      for (let dr = -rCells; dr <= rCells; dr++) {
+        for (let dc = -rCells; dc <= rCells; dc++) {
+          const nc = vc + dc;
+          const nr = vr + dr;
+          if (nc >= 0 && nc < cols && nr >= 0 && nr < rows) {
+            layerOcc[l * layerSize + nr * cols + nc] = nIdx;
+          }
+        }
+      }
+    }
+  };
+
   const tryCoarseGridDijkstra = (
     start: Point2D,
     end: Point2D,
@@ -584,24 +755,30 @@ export function buildCarrierLayout(
     const ec = toCol(end.x);
     const er = toRow(end.y);
 
-    // Precompute foreign PTH obstacle mask (piercing all layers) for this net
+    // Precompute foreign PTH pad + existing foreign via obstacle mask (piercing all layers) for this net
     const blocked = new Uint8Array(layerSize);
-    for (const p of allPthPads) {
-      if (p.netName && p.netName === netName) continue;
-      const rKeep = p.radiusMil + traceWidthMil / 2 + clearMil + gridStepMil * 0.4;
+    const markBlockedCircle = (ox: number, oy: number, rKeep: number) => {
       const rCells = Math.ceil(rKeep / gridStepMil);
-      const pc = toCol(p.x);
-      const pr = toRow(p.y);
+      const pc = toCol(ox);
+      const pr = toRow(oy);
       for (let dr = -rCells; dr <= rCells; dr++) {
         for (let dc = -rCells; dc <= rCells; dc++) {
           const nc = pc + dc;
           const nr = pr + dr;
           if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
-          if (Math.hypot(cellX(nc) - p.x, cellY(nr) - p.y) < rKeep) {
+          if (Math.hypot(cellX(nc) - ox, cellY(nr) - oy) < rKeep) {
             blocked[nr * cols + nc] = 1;
           }
         }
       }
+    };
+    for (const p of allPthPads) {
+      if (p.netName && p.netName === netName) continue;
+      markBlockedCircle(p.x, p.y, p.radiusMil + traceWidthMil / 2 + clearMil + gridStepMil * 0.4);
+    }
+    for (const v of vias) {
+      if (v.netName === netName) continue;
+      markBlockedCircle(v.x, v.y, v.viaDiameterMil / 2 + traceWidthMil / 2 + clearMil + gridStepMil * 0.4);
     }
     // Always keep exact start/end cells open
     blocked[sr * cols + sc] = 0;
@@ -609,6 +786,7 @@ export function buildCarrierLayout(
 
     const distArr = new Float32Array(totalNodes);
     distArr.fill(1e9);
+    const visited = new Uint8Array(totalNodes);
     const parent = new Int32Array(totalNodes);
     parent.fill(-1);
     const heap = new MinHeap();
@@ -616,7 +794,7 @@ export function buildCarrierLayout(
     for (let l = 0; l < numLayers; l++) {
       const node = l * layerSize + sr * cols + sc;
       distArr[node] = 0;
-      heap.push(0, node);
+      heap.push(Math.hypot(ec - sc, er - sr) * 0.95, node);
     }
 
     const dirs: Array<[number, number, number]> = [
@@ -632,13 +810,14 @@ export function buildCarrierLayout(
     const viaCost = 8.0;
     let foundNode = -1;
     let popped = 0;
-    const maxPops = 45000;
+    const maxPops = 70000;
 
     while (heap.size > 0 && popped < maxPops) {
       const top = heap.pop()!;
-      const curD = top[0];
       const u = top[1];
-      if (curD > distArr[u]! + 1e-4) continue;
+      if (visited[u] === 1) continue;
+      visited[u] = 1;
+      const curD = distArr[u]!;
       popped += 1;
 
       const l = Math.floor(u / layerSize);
@@ -661,31 +840,41 @@ export function buildCarrierLayout(
         const occ = layerOcc[l * layerSize + idx2d]!;
         if (occ !== 0 && occ !== nIdx) continue;
         const v = l * layerSize + idx2d;
+        if (visited[v] === 1) continue;
         const hvPenalty =
           (l % 2 === 0 && dc === 0) || (l % 2 === 1 && dr === 0) ? 0.15 : 0;
         const nd = curD + baseCost + hvPenalty;
         if (nd < distArr[v]!) {
           distArr[v] = nd;
           parent[v] = u;
-          // A*-style admissible heuristic for blazing speed
+          // Admissible A* heuristic using true g-score (curD)
           const h = Math.hypot(ec - nc, er - nr) * 0.95;
           heap.push(nd + h, v);
         }
       }
 
-      // Layer change via (allowed only away from blocked PTH pads and other vias)
+      // Layer change via (through-hole via pierces ALL layers: verify no foreign copper on any layer at this cell)
       if (numLayers > 1 && blocked[rem] === 0 && (c !== sc || r !== sr) && (c !== ec || r !== er)) {
-        for (let nl = 0; nl < numLayers; nl++) {
-          if (nl === l) continue;
-          const v = nl * layerSize + rem;
-          const occ = layerOcc[v]!;
-          if (occ !== 0 && occ !== nIdx) continue;
-          const nd = curD + viaCost;
-          if (nd < distArr[v]!) {
-            distArr[v] = nd;
-            parent[v] = u;
-            const h = Math.hypot(ec - c, er - r) * 0.95;
-            heap.push(nd + h, v);
+        let allLayersFreeForVia = true;
+        for (let cl = 0; cl < numLayers; cl++) {
+          const o = layerOcc[cl * layerSize + rem]!;
+          if (o !== 0 && o !== nIdx) {
+            allLayersFreeForVia = false;
+            break;
+          }
+        }
+        if (allLayersFreeForVia) {
+          for (let nl = 0; nl < numLayers; nl++) {
+            if (nl === l) continue;
+            const v = nl * layerSize + rem;
+            if (visited[v] === 1) continue;
+            const nd = curD + viaCost;
+            if (nd < distArr[v]!) {
+              distArr[v] = nd;
+              parent[v] = u;
+              const h = Math.hypot(ec - c, er - r) * 0.95;
+              heap.push(nd + h, v);
+            }
           }
         }
       }
@@ -769,7 +958,7 @@ export function buildCarrierLayout(
       if (segs[i]!.layerId !== segs[i - 1]!.layerId) {
         const vx = segs[i]!.x1;
         const vy = segs[i]!.y1;
-        // Verify via clears all foreign PTH pads & vias
+        // Verify via clears all foreign PTH pads, vias, AND existing foreign tracks across ALL copper layers!
         const viaRad = mmToMil(0.6) / 2;
         for (const p of allPthPads) {
           if (p.netName && p.netName === netName) continue;
@@ -780,6 +969,15 @@ export function buildCarrierLayout(
         for (const v of vias) {
           if (v.netName === netName) continue;
           if (dist2D({ x: vx, y: vy }, { x: v.x, y: v.y }) < viaRad + v.viaDiameterMil / 2 + clearMil) {
+            return null;
+          }
+        }
+        for (const t of tracks) {
+          if (t.netName === netName) continue;
+          if (
+            pointToSegmentDist({ x: vx, y: vy }, { x: t.x1, y: t.y1 }, { x: t.x2, y: t.y2 }) <
+            viaRad + t.widthMil / 2 + clearMil
+          ) {
             return null;
           }
         }
@@ -813,6 +1011,7 @@ export function buildCarrierLayout(
     }
 
     vias.push(...newVias);
+    for (const nv of newVias) markViaOnGrid(nv);
     return segs;
   };
 
@@ -888,6 +1087,7 @@ export function buildCarrierLayout(
     copperLayers,
     probes: carrierProbes,
     headers,
+    pinoutSafety,
     mountingHoles,
     supportPostHoles,
     tracks,
