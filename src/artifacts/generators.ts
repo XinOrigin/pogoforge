@@ -111,44 +111,45 @@ export function generateFixtureArtifacts(
   bomRows.push([
     itemNo++,
     'Mechanical Standoff',
-    `M3x${standoffLenMm}mm Brass Hex Standoff (F-F)`,
-    `GENERIC-M3x${standoffLenMm}-BRASS`,
+    `M3x${standoffLenMm}mm + 12mm Male-Female Brass Hex Standoff (M-F)`,
+    `GENERIC-M3x${standoffLenMm}-MF12-BRASS`,
     4,
     'MH1 MH2 MH3 MH4',
-    `Positions 1.6mm FR4 locating plate flush with DUT (${spec.workingHeightMm}mm working height - 1.6mm plate = ${standoffLenMm}mm)`,
+    `Female bottom bolts to carrier PCB; body spaces 1.6mm FR4 cradle flush with DUT (${spec.workingHeightMm}mm working height - 1.6mm plate = ${standoffLenMm}mm); 12mm M3 male stud passes through cradle + DUT + top press-bar`,
   ]);
   bomRows.push([
     itemNo++,
     'Mechanical Screw',
     'M3x6mm Pan-Head Machine Screw',
     'GENERIC-M3x6-SCREW',
-    8,
-    'MH1..MH4 (Top+Bot)',
-    'Secures carrier PCB and FR4 locating cradle to corner standoffs',
+    4 + plan.supportPosts.length,
+    plan.supportPosts.length > 0 ? `MH1..MH4 + ${plan.supportPosts.map((s) => s.id).join(' ')} (Carrier Underside)` : 'MH1..MH4 (Carrier Underside)',
+    'Secures corner M-F standoffs (and interior anti-bow support posts, if any) from the underside of carrier PCB',
   ]);
   if (plan.supportPosts.length > 0) {
     bomRows.push([
       itemNo++,
       'Anti-Bow Support',
-      `M3x${spec.supportPostHeightMm}mm Nylon/Delrin Insulated Support Post`,
+      `M3x${spec.supportPostHeightMm}mm Nylon/Delrin Insulated Support Post (F-End)`,
       `GENERIC-M3x${spec.supportPostHeightMm}-NYLON`,
       plan.supportPosts.length,
       plan.supportPosts.map((s) => s.id).join(' '),
-      `Height matches DUT underside (${spec.workingHeightMm}mm working height; e.g. M3x${Math.floor(spec.supportPostHeightMm)}mm + 0.5mm nylon washer); IPC-9704 anti-deflection backing`,
+      `Mounts to carrier PCB underside via M3x6mm screws and rises through open cradle cavity to back DUT underside (${spec.workingHeightMm}mm working height); IPC-9704 anti-deflection backing`,
     ]);
   }
   if (layout.probes.length > 0) {
     const reqClampKgf = round3(Math.max(1.5, plan.mechanics.totalSpringForceKgf * 2));
+    const isHighForce = plan.mechanics.totalSpringForceKgf > 3.0;
     bomRows.push([
       itemNo++,
       'Hold-Down Clamp',
-      plan.mechanics.totalSpringForceKgf > 3.0
-        ? `Quick-Release Vertical Toggle Clamp (>=${reqClampKgf}kgf) + Top Press-Plate`
-        : 'M3x25mm Nylon Thumb-Nut & Acrylic Top Press-Bar Kit',
-      plan.mechanics.totalSpringForceKgf > 3.0 ? 'GENERIC-TOGGLE-GH201B' : 'GENERIC-M3x25-CLAMP-KIT',
-      plan.mechanics.totalSpringForceKgf > 3.0 ? 2 : 4,
-      'CLAMP1',
-      `Counters ${plan.mechanics.totalSpringForceKgf} kgf spring ejection force (>=2x safety margin: ${reqClampKgf} kgf) via MH1..MH4 pillars`,
+      isHighForce
+        ? `M3 Stainless Wing-Nuts + 4.0mm FR4/Aluminum Top Press-Plate (drilled to MH1..MH4, >=${reqClampKgf}kgf)`
+        : 'M3 Nylon Knurled Thumb-Nuts + 3.0mm Acrylic/FR4 Top Press-Bar (drilled to MH1..MH4)',
+      isHighForce ? 'GENERIC-M3-WINGNUT-PRESSPLATE' : 'GENERIC-M3-THUMBNUT-PRESSBAR',
+      4,
+      'MH1..MH4 (Top Studs)',
+      `Threads directly onto the 4x protruding M3 male studs of MH1..MH4 M-F standoffs — zero hole conflict, counters ${plan.mechanics.totalSpringForceKgf} kgf spring ejection force (>=2x safety margin: ${reqClampKgf} kgf)`,
     ]);
   }
 
@@ -222,11 +223,11 @@ export function generateFixtureArtifacts(
   // 3. Machine-readable HIL Manifest JSON
   const inferNominalVoltageWindow = (netName: string): { minV: number; maxV: number } | null => {
     const u = netName.toUpperCase();
-    if (/1V8|1\.8V/.test(u)) return { minV: 1.65, maxV: 1.95 };
-    if (/3V3|3\.3V|VDD_3V3/.test(u)) return { minV: 3.0, maxV: 3.6 };
-    if (/(\+?5V|VBUS|USB_VBUS|USB5V)/.test(u)) return { minV: 4.5, maxV: 5.5 };
-    if (/12V/.test(u)) return { minV: 10.8, maxV: 13.2 };
-    if (/24V/.test(u)) return { minV: 21.6, maxV: 26.4 };
+    if (/(?<![0-9.])(1V8|1\.8V)(?![0-9])/.test(u)) return { minV: 1.65, maxV: 1.95 };
+    if (/(?<![0-9.])(3V3|3\.3V|VDD_3V3)(?![0-9])/.test(u)) return { minV: 3.0, maxV: 3.6 };
+    if (/(?<![0-9.])(\+?5V|VBUS|USB_VBUS|USB5V)(?![0-9])/.test(u)) return { minV: 4.5, maxV: 5.5 };
+    if (/(?<![0-9.])(12V)(?![0-9])/.test(u)) return { minV: 10.8, maxV: 13.2 };
+    if (/(?<![0-9.])(24V)(?![0-9])/.test(u)) return { minV: 21.6, maxV: 26.4 };
     return null;
   };
 
@@ -316,13 +317,15 @@ Project: ${projectName} (${plan.profile} / ${spec.series})
 Generated deterministically from ${dutPcb.pcbTitle} (SHA-256: ${dutPcb.sha256.slice(0, 12)})
 
 Usage:
-  python3 fixture_test.py --dry-run            # Validate manifest, print wiring & flash commands
-  python3 fixture_test.py --flash-cmd          # Print ready-to-run OpenOCD / pyOCD / esptool commands
-  python3 fixture_test.py --probe-csv <file>   # Evaluate measured ohms/volts/continuity against limits
+  python3 fixture_test.py --dry-run                          # Validate manifest, print wiring & flash commands
+  python3 fixture_test.py --flash-cmd                        # Print ready-to-run OpenOCD / pyOCD / esptool commands
+  python3 fixture_test.py --probe-csv <file>                 # Powered gate: ohms, voltage windows & debug continuity
+  python3 fixture_test.py --probe-csv <file> --unpowered     # Unpowered pre-power-on gate (ohms + continuity + |V|<=0.25V)
 """
 import argparse
 import csv
 import json
+import math
 import pathlib
 import sys
 
@@ -354,7 +357,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="PogoForge Bring-Up / ICT Test Runner")
     parser.add_argument("--dry-run", action="store_true", help="Print test plan, wiring & flash commands")
     parser.add_argument("--flash-cmd", action="store_true", help="Print wiring & OpenOCD/pyOCD/esptool commands")
-    parser.add_argument("--probe-csv", type=str, help="CSV with columns: net,ohms_to_gnd,volts[,continuity_ohms]")
+    parser.add_argument("--probe-csv", type=str, help="CSV with columns: net,ohms_to_gnd,volts,continuity_ohms")
+    parser.add_argument("--unpowered", action="store_true", help="Run pre-power-on short/continuity check (expects |V| <= 0.25V)")
     args = parser.parse_args()
 
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
@@ -421,13 +425,19 @@ def main() -> int:
             except ValueError as exc:
                 failures.append(f"PARSE_ERROR: net={net}: {exc}")
                 continue
+            if not math.isfinite(ohms) or not math.isfinite(volts) or (cont is not None and not math.isfinite(cont)):
+                failures.append(f"NON_FINITE_VALUE: net={net} (NaN/Inf measurements are rejected)")
+                continue
+            if ohms < 0 or (cont is not None and cont < 0):
+                failures.append(f"NEGATIVE_RESISTANCE: net={net} ohms={ohms} cont={cont}")
+                continue
             measured[net] = {"ohms": ohms, "volts": volts, "cont": cont}
 
     if not measured:
         print("[PogoForge HIL] FAIL: EMPTY_PROBE_CSV (0 measured rows)")
         return 2
 
-    # Validate every required power rail (short-to-GND AND powered voltage window)
+    # Validate every required power rail (short-to-GND AND strict powered voltage window)
     for rail in manifest["powerRails"]:
         net = rail["net"]
         if net not in measured:
@@ -438,9 +448,12 @@ def main() -> int:
             failures.append(f"SHORT_RAIL: {net} R_to_GND={m['ohms']} Ohm < {rail['expectedMinOhmsToGnd']} Ohm")
         vmin = rail.get("expectedMinVolts")
         vmax = rail.get("expectedMaxVolts")
-        if vmin is not None and vmax is not None and m["volts"] > 0.05:
+        if args.unpowered:
+            if abs(m["volts"]) > 0.25:
+                failures.append(f"UNEXPECTED_VOLTAGE_UNPOWERED: {net} V={m['volts']}V (expected |V| <= 0.25V)")
+        elif vmin is not None and vmax is not None:
             if m["volts"] < vmin or m["volts"] > vmax:
-                failures.append(f"VOLTAGE_OUT_OF_RANGE: {net} V={m['volts']}V outside [{vmin}, {vmax}]V")
+                failures.append(f"VOLTAGE_OUT_OF_RANGE: {net} V={m['volts']}V outside [{vmin}, {vmax}]V (dead or out-of-spec rail)")
 
     # Validate ground reference probes
     for gnd in manifest["groundReferences"]:
@@ -454,7 +467,7 @@ def main() -> int:
         if abs(m["volts"]) > 0.15:
             failures.append(f"GND_OFFSET_FAULT: {net} V={m['volts']}V (expected |V| <= 0.15V)")
 
-    # Validate debug / flash interface probes
+    # Validate debug / flash interface probes (continuity_ohms is REQUIRED — blank fails!)
     for dbg in manifest["debugInterface"]:
         net = dbg["net"]
         if net not in measured:
@@ -463,7 +476,9 @@ def main() -> int:
         m = measured[net]
         if m["ohms"] < 50.0:
             failures.append(f"DEBUG_SHORT_TO_GND: {net} R_to_GND={m['ohms']} Ohm < 50 Ohm")
-        if m["cont"] is not None and m["cont"] > 2.0:
+        if m["cont"] is None:
+            failures.append(f"MISSING_DEBUG_CONTINUITY: {net} ({dbg['headerPin']}) continuity_ohms column is required")
+        elif m["cont"] > 2.0:
             failures.append(f"DEBUG_OPEN_CONTACT: {net} continuity={m['cont']} Ohm > 2.0 Ohm")
 
     if failures:

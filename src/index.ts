@@ -81,6 +81,16 @@ export interface ForgeResponse extends PlanResponse {
     guidePlateGate: DualGateReport;
     roundTripMaxResidualMm: number;
     dutPouredLocked: boolean;
+    dutPatchDeltaZero: boolean | null;
+    dutPatchReport: {
+      originalErrors: number;
+      patchedErrors: number;
+      originalWarnings: number;
+      patchedWarnings: number;
+      deltaErrors: number;
+      deltaWarnings: number;
+      untentedViasOpened: number;
+    } | null;
     desktopCliCarrierOk: boolean | null;
   };
 }
@@ -213,21 +223,45 @@ export function forgeFixture(req: ForgeRequest): ForgeResponse {
     outputHtmlPath: path.join(outRoot, 'microscope.html'),
   });
 
-  const dutPouredLocked =
-    emitted.dutPatchedPcbPath !== null
-      ? parsePcbFile(emitted.dutPatchedPcbPath).pouredSha256 === pcb.pouredSha256
-      : emitted.pouredImmutabilityReceipt.dutUntouched;
+  let dutPouredLocked = emitted.pouredImmutabilityReceipt.dutUntouched;
+  let dutPatchDeltaZero: boolean | null = null;
+  let dutPatchReport: ForgeResponse['verification']['dutPatchReport'] = null;
   if (emitted.dutPatchedPcbPath !== null) {
-    emitted.pouredImmutabilityReceipt.dutPostPouredSha256 = parsePcbFile(
-      emitted.dutPatchedPcbPath,
-    ).pouredSha256;
+    const patchedPcb = parsePcbFile(emitted.dutPatchedPcbPath);
+    dutPouredLocked = patchedPcb.pouredSha256 === pcb.pouredSha256;
+    emitted.pouredImmutabilityReceipt.dutPostPouredSha256 = patchedPcb.pouredSha256;
     emitted.pouredImmutabilityReceipt.dutUntouched = dutPouredLocked;
+
+    const origDutGate = validatePcbDualGate(pcb.pcbFilePath, {
+      strict: true,
+      parsedPcb: pcb,
+      checkDrc: false,
+    });
+    const patchedDutGate = validatePcbDualGate(emitted.dutPatchedPcbPath, {
+      strict: true,
+      parsedPcb: patchedPcb,
+      checkDrc: false,
+    });
+    const deltaErrors = patchedDutGate.summary.totalErrors - origDutGate.summary.totalErrors;
+    const deltaWarnings = patchedDutGate.summary.totalWarnings - origDutGate.summary.totalWarnings;
+    const untentedViasOpened = plan.probes.filter((p) => p.sourceKind === 'via' && p.requiresUntentPatch).length;
+    dutPatchDeltaZero = deltaErrors === 0 && deltaWarnings === 0 && dutPouredLocked;
+    dutPatchReport = {
+      originalErrors: origDutGate.summary.totalErrors,
+      patchedErrors: patchedDutGate.summary.totalErrors,
+      originalWarnings: origDutGate.summary.totalWarnings,
+      patchedWarnings: patchedDutGate.summary.totalWarnings,
+      deltaErrors,
+      deltaWarnings,
+      untentedViasOpened,
+    };
   }
   const verifyOk =
     carrierGate.ok &&
     guidePlateGate.ok &&
     roundTripMaxResidualMm <= 0.002 &&
     dutPouredLocked &&
+    dutPatchDeltaZero !== false &&
     (desktopVal.ran ? desktopVal.ok : true);
 
   return {
@@ -254,6 +288,8 @@ export function forgeFixture(req: ForgeRequest): ForgeResponse {
       guidePlateGate,
       roundTripMaxResidualMm,
       dutPouredLocked,
+      dutPatchDeltaZero,
+      dutPatchReport,
       desktopCliCarrierOk: desktopVal.ran ? desktopVal.ok : null,
     },
   };

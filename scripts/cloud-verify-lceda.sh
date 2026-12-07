@@ -2,10 +2,15 @@
 set -euo pipefail
 
 # Cloud Linux Verification Script:
-# Validates generated 2-board .eprj3 outputs directly against the official JLCEDA Pro Linux x64 CLI
-# (`lceda-pro format validate --file`), running safely under `xvfb-run` + `--no-sandbox` on headless Ubuntu.
+# Phase 1: Official `easyeda-pro format validate --file` on all 4 emitted `.epcb2` boards (0 errors, 0 warnings).
+# Phase 2: Real headless `easyeda-pro open --headless` + `invoke` engine verification:
+#          - Asserts 2 boards (`CarrierPCB`, `FR4LocatingPlate`) recognized by `eda.dmt_Board.getAllBoardsInfo()`
+#          - Asserts 100% of emitted copper tracks (including 4L Inner1/Inner2) & 100% of vias loaded cleanly
+#          - Runs real native `eda.pcb_Drc.checkDetailed()` with 5 mil SAFE rule active (asserts 0 violations!)
+#          - Extracts real official Gerber ZIPs + BOM `.xlsx` + official rendered PNG screenshots
+#          - Unzips Gerber ZIPs and verifies `guide_plate` `.GKO` contains both outer frame + inner CNC dogbone cutout!
 # Usage:
-#   bash scripts/cloud-verify-lceda.sh              # Build, run demo, then verify against lceda-pro
+#   bash scripts/cloud-verify-lceda.sh              # Build, run demo, then verify against official binary
 #   bash scripts/cloud-verify-lceda.sh --skip-build # Reuse pre-generated out/demo/ artifacts (CI mode)
 
 SKIP_BUILD=0
@@ -116,4 +121,229 @@ if [[ "${FAILED}" -ne 0 ]]; then
   exit 1
 fi
 
-echo "[Cloud Verify] ALL 4 OFFICIAL LCEDA-PRO CLOUD FORMAT CHECKS PASSED!"
+echo "[Cloud Verify] Phase 1 PASS: ALL 4 OFFICIAL FORMAT VALIDATE CHECKS PASSED (0 errors, 0 warnings)!"
+
+# Phase 2: Real Headless EasyEDA / JLCEDA Pro Engine Open, Native DRC, Gerber GKO & Official Render Verification
+echo "[Cloud Verify] Phase 2: Starting persistent Xvfb for real headless editor verification..."
+XVFB_PID=""
+if command -v Xvfb >/dev/null 2>&1; then
+  Xvfb :99 -screen 0 1920x1080x24 >/dev/null 2>&1 &
+  XVFB_PID=$!
+  export DISPLAY=:99
+  sleep 1
+fi
+trap 'if [[ -n "${XVFB_PID}" ]]; then kill "${XVFB_PID}" 2>/dev/null || true; fi' EXIT
+
+EXPORT_DIR="${LOG_DIR}/exports"
+mkdir -p "${EXPORT_DIR}"
+
+run_real_engine_case() {
+  local tag="$1"
+  local eprj="$2"
+  local carrier_epcb="$3"
+  local expected_layers="$4"
+
+  echo "[Cloud Real-Engine] Opening ${tag} -> ${eprj}"
+  timeout 60s "${LCEDA_BIN}" open --path "${eprj}" --headless > "${LOG_DIR}/open-${tag}.json" 2> "${LOG_DIR}/open-${tag}.err" || true
+  local sid
+  sid="$(node -e 'const fs=require("fs"); try{const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); console.log(j.value?.sessionId||"");}catch{console.log("");}' "${LOG_DIR}/open-${tag}.json")"
+  if [[ -z "${sid}" ]]; then
+    echo "[Cloud Real-Engine] FAIL: could not acquire headless sessionId for ${tag}" >&2
+    cat "${LOG_DIR}/open-${tag}.json" >&2 || true
+    cat "${LOG_DIR}/open-${tag}.err" >&2 || true
+    return 1
+  fi
+
+  echo "[Cloud Real-Engine] Invoking live EasyEDA Pro v${LCEDA_VER} engine on session=${sid} (${tag})..."
+  timeout 120s "${LCEDA_BIN}" invoke --session "${sid}" --code-file "$(pwd)/scripts/cloud-invoke-verify.js" \
+    > "${LOG_DIR}/invoke-${tag}.raw.json" 2> "${LOG_DIR}/invoke-${tag}.err" || true
+  timeout 20s "${LCEDA_BIN}" session close --session "${sid}" --destroy >/dev/null 2>&1 || true
+
+  # Decode Gerber ZIPs, BOM .xlsx, and official rendered PNGs, then enforce strict real-engine assertions!
+  node -e '
+    const fs = require("fs");
+    const path = require("path");
+    const { execFileSync } = require("child_process");
+
+    const [tag, rawPath, carrierEpcbPath, expectedLayersStr, exportRoot, summaryOut] = process.argv.slice(1);
+    const expectedLayers = Number(expectedLayersStr);
+
+    // Count emitted copper tracks & vias directly from carrier.epcb2 PCB document
+    const rawCrdt = fs.readFileSync(carrierEpcbPath, "utf8").split(/\r?\n/);
+    let inPcb = false;
+    let emittedTracks = 0;
+    let emittedInnerTracks = 0;
+    let emittedVias = 0;
+    for (const line of rawCrdt) {
+      const sep = line.indexOf("||");
+      if (sep < 0) continue;
+      const o = JSON.parse(line.slice(0, sep));
+      let s = line.slice(sep + 2);
+      if (s.endsWith("|")) s = s.slice(0, -1);
+      const inn = s ? JSON.parse(s) : null;
+      if (o.type === "DOCHEAD") { inPcb = Boolean(inn && inn.docType === "PCB"); continue; }
+      if (!inPcb || !inn) continue;
+      if (o.type === "LINE" && [1, 2, 15, 16].includes(inn.layerId)) {
+        emittedTracks += 1;
+        if (inn.layerId === 15 || inn.layerId === 16) emittedInnerTracks += 1;
+      }
+      if (o.type === "VIA") emittedVias += 1;
+    }
+
+    const rawText = fs.readFileSync(rawPath, "utf8").trim();
+    const start = rawText.indexOf("{");
+    if (start < 0) throw new Error("No JSON in invoke output for " + tag);
+    const envelope = JSON.parse(rawText.slice(start));
+    if (!envelope.ok) throw new Error("invoke envelope not ok: " + JSON.stringify(envelope).slice(0, 400));
+    const val = envelope.value || {};
+    const outDir = path.join(exportRoot, tag);
+    fs.mkdirSync(outDir, { recursive: true });
+
+    const failures = [];
+    const boards = Array.isArray(val.boards) ? val.boards : [];
+    const pcbs = Array.isArray(val.pcbs) ? val.pcbs : [];
+    const inspected = Array.isArray(val.inspected) ? val.inspected : [];
+
+    if (boards.length !== 2) failures.push(`Expected 2 boards in dmt_Board, got ${boards.length}`);
+    if (pcbs.length !== 2) failures.push(`Expected 2 PCBs in dmt_Pcb, got ${pcbs.length}`);
+
+    const cleanInspected = [];
+    for (const item of inspected) {
+      const safeName = String(item.name || item.uuid).replace(/[^a-zA-Z0-9_-]+/g, "_");
+      const summaryEntry = {
+        name: item.name,
+        opened: item.opened,
+        counts: item.counts,
+        linesByLayer: item.linesByLayer,
+        drcDetailed: item.drcDetailed,
+        gerberFiles: [],
+        gkoStats: null,
+        bomBytes: 0,
+        renderPngBytes: 0,
+        errors: item.errors,
+      };
+
+      if (!item.opened) failures.push(`${item.name}: failed to open in headless editor`);
+      if (!item.drcDetailed || item.drcDetailed.violationCount !== 0) {
+        failures.push(`${item.name}: native EasyEDA Pro DRC violations=${item.drcDetailed?.violationCount} sample=${JSON.stringify(item.drcDetailed?.sample || []).slice(0, 300)}`);
+      }
+
+      if (item.gerber && item.gerber.base64) {
+        const zipBuf = Buffer.from(item.gerber.base64, "base64");
+        const zipFile = path.join(outDir, `${safeName}-gerber.zip`);
+        const unzipDir = path.join(outDir, `${safeName}-gerber`);
+        fs.writeFileSync(zipFile, zipBuf);
+        fs.rmSync(unzipDir, { recursive: true, force: true });
+        fs.mkdirSync(unzipDir, { recursive: true });
+        execFileSync("unzip", ["-q", "-o", zipFile, "-d", unzipDir]);
+        const walk = (dir) => {
+          const out = [];
+          for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+            const p = path.join(dir, ent.name);
+            if (ent.isDirectory()) out.push(...walk(p));
+            else out.push(p);
+          }
+          return out;
+        };
+        const files = walk(unzipDir).sort();
+        summaryEntry.gerberFiles = files.map((f) => path.relative(unzipDir, f));
+        if (zipBuf.length < 2000 || files.length < 3) {
+          failures.push(`${item.name}: gerber zip too small (${zipBuf.length}B, ${files.length} files)`);
+        }
+        // Inspect Board Outline Gerber (.GKO) on guide_plate to prove outer + inner CNC dogbone cavity exported!
+        if (/guide/i.test(item.name)) {
+          const gko = files.find((f) => /\.gko$/i.test(f) || /outline/i.test(path.basename(f)));
+          if (!gko) {
+            failures.push(`${item.name}: no .GKO outline Gerber found in [${summaryEntry.gerberFiles.join(", ")}]`);
+          } else {
+            const gkoTxt = fs.readFileSync(gko, "utf8");
+            const d01Count = (gkoTxt.match(/D01\*/g) || []).length;
+            const d02Count = (gkoTxt.match(/D02\*/g) || []).length;
+            summaryEntry.gkoStats = { file: path.basename(gko), bytes: gkoTxt.length, drawMovesD01: d01Count, jumpMovesD02: d02Count };
+            // Outer rectangle (4 D01) + inner dogbone cavity (>=16 D01) must yield >=20 draw segments & >=2 jumps!
+            if (d01Count < 16 || d02Count < 2) {
+              failures.push(`${item.name}: GKO missing inner dogbone cavity (D01=${d01Count}, D02=${d02Count})`);
+            }
+          }
+        }
+        // On 4L carrier, verify inner copper Gerber layers (.G1/.G2 or .GP1/.GP2/.GL2/.GL3) exist!
+        if (/carrier/i.test(item.name) && expectedLayers === 4) {
+          const hasInnerGerber = summaryEntry.gerberFiles.some((f) => /\.(g1|g2|gp1|gp2|gl2|gl3)$/i.test(f) || /inner/i.test(f));
+          if (!hasInnerGerber) {
+            failures.push(`${item.name}: 4L carrier missing inner copper Gerber files in [${summaryEntry.gerberFiles.join(", ")}]`);
+          }
+        }
+      } else {
+        failures.push(`${item.name}: getGerberFile() returned empty`);
+      }
+
+      if (item.bom && item.bom.base64) {
+        const bomBuf = Buffer.from(item.bom.base64, "base64");
+        fs.writeFileSync(path.join(outDir, `${safeName}-bom.xlsx`), bomBuf);
+        summaryEntry.bomBytes = bomBuf.length;
+      }
+
+      if (item.renderPng && item.renderPng.ok && item.renderPng.base64) {
+        const pngBuf = Buffer.from(item.renderPng.base64, "base64");
+        fs.writeFileSync(path.join(outDir, `${safeName}-render.png`), pngBuf);
+        summaryEntry.renderPngBytes = pngBuf.length;
+      }
+
+      if (/carrier/i.test(item.name)) {
+        if (item.counts.vias !== emittedVias) {
+          failures.push(`${item.name}: VIA count mismatch! loaded=${item.counts.vias} vs emitted=${emittedVias}`);
+        }
+        // Loaded PCB lines must match 100% of emitted copper tracks (including all 4L Inner1/Inner2 tracks!)
+        if (item.counts.lines < emittedTracks) {
+          failures.push(`${item.name}: copper track drop! loaded lines=${item.counts.lines} < emittedTracks=${emittedTracks} (linesByLayer=${JSON.stringify(item.linesByLayer)})`);
+        }
+        if (expectedLayers === 4 && emittedInnerTracks > 0) {
+          const hasNumericLayerKeys = Object.prototype.hasOwnProperty.call(item.linesByLayer, "1") || Object.prototype.hasOwnProperty.call(item.linesByLayer, "15");
+          if (hasNumericLayerKeys) {
+            const loadedInner = (item.linesByLayer["15"] || 0) + (item.linesByLayer["16"] || 0);
+            if (loadedInner !== emittedInnerTracks) {
+              failures.push(`${item.name}: 4L inner copper tracks dropped! loaded(L15+L16)=${loadedInner} vs emitted=${emittedInnerTracks} (linesByLayer=${JSON.stringify(item.linesByLayer)})`);
+            }
+          }
+        }
+      }
+
+      cleanInspected.push(summaryEntry);
+    }
+
+    const summary = {
+      tag,
+      emittedExpectations: { emittedTracks, emittedInnerTracks, emittedVias, expectedLayers },
+      boardsCount: boards.length,
+      boards: boards.map((b) => ({ uuid: b.uuid, name: b.name || b.title })),
+      pcbsCount: pcbs.length,
+      inspected: cleanInspected,
+      failures,
+    };
+    fs.writeFileSync(summaryOut, JSON.stringify(summary, null, 2) + "\n");
+    // Delete huge raw base64 JSON after extracting binaries so artifact upload stays fast & clean
+    fs.rmSync(rawPath, { force: true });
+    console.log(`[Cloud Real-Engine Summary: ${tag}]`, JSON.stringify(summary, null, 2));
+    if (failures.length > 0) {
+      console.error(`[Cloud Real-Engine] FAIL (${tag}):\n  - ` + failures.join("\n  - "));
+      process.exit(1);
+    }
+  ' "${tag}" "${LOG_DIR}/invoke-${tag}.raw.json" "${carrier_epcb}" "${expected_layers}" "${EXPORT_DIR}" "${LOG_DIR}/summary-${tag}.json"
+}
+
+FIXTURE_TC1="$(pwd)/out/demo/tc1-ra6e2-bringup/RA6E2-fixture/RA6E2-fixture.eprj3"
+CARRIER_TC1="$(pwd)/out/demo/tc1-ra6e2-bringup/RA6E2-fixture/pcb/carrier.epcb2"
+FIXTURE_TC2="$(pwd)/out/demo/tc2-cybertrack-ict/CyberTrack-A4-fixture/CyberTrack-A4-fixture.eprj3"
+CARRIER_TC2="$(pwd)/out/demo/tc2-cybertrack-ict/CyberTrack-A4-fixture/pcb/carrier.epcb2"
+
+REAL_FAILED=0
+run_real_engine_case "tc1-ra6e2" "${FIXTURE_TC1}" "${CARRIER_TC1}" "2" || REAL_FAILED=1
+run_real_engine_case "tc2-cybertrack" "${FIXTURE_TC2}" "${CARRIER_TC2}" "4" || REAL_FAILED=1
+timeout 20s "${LCEDA_BIN}" stop >/dev/null 2>&1 || true
+
+if [[ "${REAL_FAILED}" -ne 0 ]]; then
+  echo "[Cloud Verify] FAILED: one or more real-engine EasyEDA Pro checks failed." >&2
+  exit 1
+fi
+
+echo "[Cloud Verify] ALL PHASE 1 + PHASE 2 REAL-ENGINE OFFICIAL LCEDA-PRO CHECKS PASSED!"

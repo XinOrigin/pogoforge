@@ -213,15 +213,15 @@ export function formatCrdtLine(
 }
 
 /**
- * Serialize a list of CRDT lines to LF-terminated UTF-8 text where every line
- * except the final line carries a trailing `|` (matching easyeda-format-skill).
+ * Serialize a list of CRDT lines to LF-separated UTF-8 text where every line
+ * except the final line carries a trailing `|` and the file has NO trailing LF
+ * (matching verified real EasyEDA / JLCEDA Pro v4.1.126 `.epcb2` streams so the
+ * final record is never dropped on headless/GUI load).
  */
 export function serializeCrdtLines(lines: Array<{ outer: CrdtEnvelope; inner: Record<string, unknown> | null }>): string {
-  return (
-    lines
-      .map((item, idx) => formatCrdtLine(item.outer, item.inner, idx < lines.length - 1))
-      .join('\n') + '\n'
-  );
+  return lines
+    .map((item, idx) => formatCrdtLine(item.outer, item.inner, idx < lines.length - 1))
+    .join('\n');
 }
 
 /**

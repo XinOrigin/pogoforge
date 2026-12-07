@@ -166,15 +166,28 @@ function parseArgs(argv: string[]): ParsedArgs {
       continue;
     }
     if (tok.startsWith('--')) {
-      const key = tok.slice(2);
+      const rawFlag = tok.slice(2);
+      const eqIdx = rawFlag.indexOf('=');
+      const key = eqIdx >= 0 ? rawFlag.slice(0, eqIdx) : rawFlag;
+      const inlineVal = eqIdx >= 0 ? rawFlag.slice(eqIdx + 1) : undefined;
       if (VALUE_FLAGS.has(key)) {
-        const next = rest[i + 1];
-        if (!next || next.startsWith('--')) {
-          throw new CliValidationError(`Flag --${key} requires a value`);
+        if (inlineVal !== undefined) {
+          if (inlineVal === '') {
+            throw new CliValidationError(`Flag --${key} requires a non-empty value`);
+          }
+          flags[key] = inlineVal;
+        } else {
+          const next = rest[i + 1];
+          if (!next || next.startsWith('--')) {
+            throw new CliValidationError(`Flag --${key} requires a value`);
+          }
+          flags[key] = next;
+          i += 1;
         }
-        flags[key] = next;
-        i += 1;
       } else if (BOOL_FLAGS.has(key)) {
+        if (inlineVal !== undefined) {
+          throw new CliValidationError(`Boolean flag --${key} does not accept a value`);
+        }
         flags[key] = true;
       } else {
         throw new CliValidationError(`Unknown flag: --${key}`);
@@ -198,9 +211,29 @@ function assertAllowedFlags(cmd: string, flags: Record<string, string | boolean>
   }
 }
 
-function loadJsonFile<T>(filePath: string | undefined): T | undefined {
+const HeightOverrideMapSchema = z.record(z.string().min(1), z.number().finite().min(0).max(200));
+const HighSpeedOverrideMapSchema = z.record(
+  z.string().min(1),
+  z.object({
+    maxStubMm: z.number().finite().positive().max(100),
+    reason: z.string().optional(),
+  }),
+);
+
+function loadValidatedJsonFile<T>(filePath: string | undefined, schema: z.ZodType<T>, flagName: string): T | undefined {
   if (!filePath) return undefined;
-  return JSON.parse(fs.readFileSync(path.resolve(filePath), 'utf8')) as T;
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(fs.readFileSync(path.resolve(filePath), 'utf8'));
+  } catch (err) {
+    throw new CliValidationError(`Invalid JSON for --${flagName} (${filePath}): ${(err as Error).message}`);
+  }
+  const checked = schema.safeParse(parsedJson);
+  if (!checked.success) {
+    const msg = checked.error.issues.map((i) => `${i.path.join('.') || 'root'}: ${i.message}`).join('; ');
+    throw new CliValidationError(`Invalid schema for --${flagName}: ${msg}`);
+  }
+  return checked.data;
 }
 
 function main(): number {
@@ -243,7 +276,16 @@ function main(): number {
           malformedLines: p.malformedLines.length,
         })),
       };
-      console.log(JSON.stringify(summary, null, 2));
+      if (asJson) {
+        console.log(JSON.stringify(summary, null, 2));
+      } else {
+        console.log(`[PogoForge INFO] ${summary.projectName} (${summary.pcbs.length} PCB document(s))`);
+        for (const p of summary.pcbs) {
+          console.log(
+            `  - ${p.title}: ${p.components} comps | ${p.pads} pads | ${p.vias} vias | ${p.tracks} tracks | ${p.nets} nets | ${p.activeCopperLayers}L | NPTH=${p.npthHoles} | POURED=${p.pouredSha256.slice(0, 12)}`,
+          );
+        }
+      }
       return 0;
     }
 
@@ -270,8 +312,8 @@ function main(): number {
           maxProbes: v['max-probes'],
           allowSmdPads: Boolean(v['allow-smd-pads']),
           untentVias: Boolean(v['untent-vias']),
-          heightOverrides: loadJsonFile(v.heights),
-          highSpeedOverrides: loadJsonFile(v.highspeed),
+          heightOverrides: loadValidatedJsonFile(v.heights, HeightOverrideMapSchema, 'heights'),
+          highSpeedOverrides: loadValidatedJsonFile(v.highspeed, HighSpeedOverrideMapSchema, 'highspeed'),
         });
         if (asJson) {
           console.log(JSON.stringify(res, null, 2));
@@ -299,8 +341,8 @@ function main(): number {
         allowSmdPads: Boolean(v['allow-smd-pads']),
         untentVias: Boolean(v['untent-vias']),
         patchDut: Boolean(v['patch-dut']),
-        heightOverrides: loadJsonFile(v.heights),
-        highSpeedOverrides: loadJsonFile(v.highspeed),
+        heightOverrides: loadValidatedJsonFile(v.heights, HeightOverrideMapSchema, 'heights'),
+        highSpeedOverrides: loadValidatedJsonFile(v.highspeed, HighSpeedOverrideMapSchema, 'highspeed'),
       });
       if (asJson) {
         console.log(JSON.stringify(res, null, 2));

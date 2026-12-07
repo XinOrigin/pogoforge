@@ -147,6 +147,9 @@ export interface PadInfo {
   width: number;
   height: number;
   holeDiameter: number; // 0 for SMD
+  holeType: string; // "NONE" | "ROUND" | "SLOT"
+  holeWidth: number;
+  holeHeight: number;
   plated: boolean;
   /** World layerId: 1=Top, 2=Bottom, 12=Multi(THT/NPTH). */
   layerId: number;

@@ -146,6 +146,7 @@ export interface SelectedProbe extends ProbeCandidate {
 export type InfeasibilityReason =
   | 'NO_EXPOSED_FEATURE_ON_SIDE'
   | 'UNSAFE_SMD_FILLET_BLOCKED'
+  | 'UNSAFE_SLOT_OR_THIN_ANNULAR'
   | 'TENTED_VIA_BLOCKED'
   | 'PITCH_CONFLICT'
   | 'MLCC_STRAIN_KEEPOUT'
@@ -319,6 +320,26 @@ function collectCandidatesForSide(
         tier = 'T4_POPULATED_SMD_OVERRIDE';
         tierScore = 40;
         warnings.push('UNSAFE_SMD_FILLET_OVERRIDE: probing populated SMD pad enabled via --allow-smd-pads');
+      }
+
+      // Reject slotted mechanical shield holes (e.g. USB-C shell slots) and THT pads with < 0.15 mm annular ring per side
+      // (prevents pogo crown tip from plunging into open slot or seating on negative/non-existent annular ring!)
+      const isSlottedHole =
+        pad.holeType.toUpperCase() === 'SLOT' ||
+        (pad.holeWidth > 0 && pad.holeHeight > 0 && Math.abs(pad.holeWidth - pad.holeHeight) > 1.0);
+      const minPadDimMil = Math.min(pad.width, pad.height);
+      const hasThinOrNegativeAnnular =
+        pad.holeDiameter > 0 && minPadDimMil - pad.holeDiameter < mmToMil(0.3);
+      if (isSlottedHole || hasThinOrNegativeAnnular) {
+        if (blockedReason === 'NO_EXPOSED_FEATURE_ON_SIDE') {
+          blockedReason = 'UNSAFE_SLOT_OR_THIN_ANNULAR';
+          blockedDetail = `Pad ${pad.designator}.${pad.padNum} rejected: ${
+            isSlottedHole
+              ? `slotted mechanical hole (${pad.holeType} ${milToMm(pad.holeWidth).toFixed(2)}x${milToMm(pad.holeHeight).toFixed(2)} mm)`
+              : `insufficient annular ring (pad min ${milToMm(minPadDimMil).toFixed(2)} mm vs hole Ø${milToMm(pad.holeDiameter).toFixed(2)} mm; requires >=0.15 mm per side)`
+          }`;
+        }
+        continue;
       }
 
       const pt: Point2D = { x: pad.x, y: pad.y };
@@ -629,55 +650,77 @@ function placeSupportPosts(
   const needsSupport = totalForceKgf >= 0.8 || Math.max(widthMm, heightMm) >= 45;
   if (!needsSupport) return [];
 
-  const posts: SupportPost[] = [];
-  const minProbeClearMil = mmToMil(3.5);
-  const minCompClearMil = mmToMil(2.5);
-  const edgeMarginMil = mmToMil(4.0);
+  const maxPosts = Math.min(4, Math.max(1, Math.ceil(totalForceKgf / 1.8)));
+  const stepMil = mmToMil(1.5); // Deterministic 1.5 mm fine grid catches real clear pockets on dense ICT boards!
 
-  // Sample a coarse deterministic grid inside board bbox and pick up to 4 well-spaced interior spots
-  const cols = Math.max(3, Math.min(8, Math.floor(widthMm / 12)));
-  const rows = Math.max(3, Math.min(8, Math.floor(heightMm / 12)));
-  const gridCandidates: Array<{ pt: Point2D; score: number }> = [];
-
-  for (let r = 1; r < rows; r++) {
-    for (let c = 1; c < cols; c++) {
-      const pt: Point2D = {
-        x: b.minX + ((b.maxX - b.minX) * c) / cols,
-        y: b.minY + ((b.maxY - b.minY) * r) / rows,
-      };
-      if (pcb.outlinePoly.length >= 3 && !pointInPolygon(pt, pcb.outlinePoly)) continue;
-      if (pointToPolygonEdgeDist(pt, pcb.outlinePoly) < edgeMarginMil) continue;
-      if (probes.some((p) => dist2D(pt, p) < minProbeClearMil)) continue;
-      if (keepoutModel.keepouts.some((k) => pointInBBox(pt, k.keepoutBBoxMil))) continue;
-
-      let minCompDist = Infinity;
-      for (const comp of pcb.components) {
-        // Measure distance to full component body bbox (not just bbox center!) so Ø3.0mm post never collides with ICs/connectors
-        const d = pointToBBoxDist(pt, comp.bbox);
-        if (d < minCompDist) minCompDist = d;
-      }
-      if (minCompDist < minCompClearMil) continue;
-
-      // Prefer spots close to probe cluster centroid to counteract deflection
-      const nearestProbe = Math.min(...probes.map((p) => dist2D(pt, p)));
-      gridCandidates.push({ pt, score: minCompDist - nearestProbe * 0.25 });
-    }
-  }
-
-  gridCandidates.sort((a, b) => b.score - a.score);
-  const maxPosts = Math.min(4, Math.max(1, Math.ceil(totalForceKgf / 1.5)));
-  const minPostSpacingMil = mmToMil(18);
-
-  for (const cand of gridCandidates) {
-    if (posts.length >= maxPosts) break;
-    if (posts.some((p) => dist2D(cand.pt, p) < minPostSpacingMil)) continue;
-    posts.push({
-      id: `SP${posts.length + 1}`,
-      x: cand.pt.x,
-      y: cand.pt.y,
+  const passes: Array<{
+    minProbeClearMil: number;
+    minCompClearMil: number;
+    edgeMarginMil: number;
+    minPostSpacingMil: number;
+    diameterMm: number;
+  }> = [
+    {
+      minProbeClearMil: mmToMil(3.5),
+      minCompClearMil: mmToMil(2.5),
+      edgeMarginMil: mmToMil(3.5),
+      minPostSpacingMil: mmToMil(15.0),
       diameterMm: 3.0,
-      reason: `IPC-9704 anti-bow support post (total force ${totalForceKgf.toFixed(2)} kgf)`,
-    });
+    },
+    // Dense-board fallback (only triggers when Pass 1 finds 0 spots on high-force >= 2.0 kgf boards):
+    // still guarantees >=3.0 mm center-to-center from any probe pad (>=0.9 mm edge clearance to M3 Ø3.2 mm hole!)
+    {
+      minProbeClearMil: mmToMil(3.0),
+      minCompClearMil: mmToMil(1.6),
+      edgeMarginMil: mmToMil(3.0),
+      minPostSpacingMil: mmToMil(12.0),
+      diameterMm: 2.5,
+    },
+  ];
+
+  const posts: SupportPost[] = [];
+  for (let passIdx = 0; passIdx < passes.length; passIdx++) {
+    if (passIdx > 0 && (posts.length > 0 || totalForceKgf < 2.0)) break;
+    const cfg = passes[passIdx]!;
+    const gridCandidates: Array<{ pt: Point2D; score: number }> = [];
+
+    for (let y = b.minY + cfg.edgeMarginMil; y <= b.maxY - cfg.edgeMarginMil; y += stepMil) {
+      for (let x = b.minX + cfg.edgeMarginMil; x <= b.maxX - cfg.edgeMarginMil; x += stepMil) {
+        const pt: Point2D = { x: round3(x), y: round3(y) };
+        if (pcb.outlinePoly.length >= 3 && !pointInPolygon(pt, pcb.outlinePoly)) continue;
+        if (pointToPolygonEdgeDist(pt, pcb.outlinePoly) < cfg.edgeMarginMil) continue;
+        if (probes.some((p) => dist2D(pt, p) < cfg.minProbeClearMil)) continue;
+        if (keepoutModel.keepouts.some((k) => pointInBBox(pt, k.keepoutBBoxMil))) continue;
+
+        let minCompDist = Infinity;
+        for (const comp of pcb.components) {
+          // Measure distance to full component body bbox (not just bbox center!) so post never collides with ICs/connectors
+          const d = pointToBBoxDist(pt, comp.bbox);
+          if (d < minCompDist) minCompDist = d;
+        }
+        if (minCompDist < cfg.minCompClearMil) continue;
+
+        // Prefer spots with strong component margin near probe cluster to counteract deflection
+        const nearestProbe = Math.min(...probes.map((p) => dist2D(pt, p)));
+        gridCandidates.push({ pt, score: minCompDist - nearestProbe * 0.25 });
+      }
+    }
+
+    gridCandidates.sort(
+      (a, b) => b.score - a.score || a.pt.x - b.pt.x || a.pt.y - b.pt.y,
+    );
+
+    for (const cand of gridCandidates) {
+      if (posts.length >= maxPosts) break;
+      if (posts.some((p) => dist2D(cand.pt, p) < cfg.minPostSpacingMil)) continue;
+      posts.push({
+        id: `SP${posts.length + 1}`,
+        x: cand.pt.x,
+        y: cand.pt.y,
+        diameterMm: cfg.diameterMm,
+        reason: `IPC-9704 anti-bow support post (total force ${totalForceKgf.toFixed(2)} kgf)`,
+      });
+    }
   }
 
   return posts;

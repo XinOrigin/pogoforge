@@ -84,6 +84,7 @@ function makeLayerRec(
   return {
     outer: { type: 'LAYER', ticket, id: JSON.stringify(['LAYER', layerId]) },
     inner: {
+      layerId,
       layerType,
       layerName,
       use: true,
@@ -247,8 +248,8 @@ function appendStandardPcbSingletons(
   lines.push(makeLayerRec(tk++, LAYER.TOP, 'TOP', 'Top Layer', '#ff0000', '#7f0000'));
   lines.push(makeLayerRec(tk++, LAYER.BOTTOM, 'BOTTOM', 'Bottom Layer', '#0000ff', '#00007f'));
   if (layerCount === 4) {
-    lines.push(makeLayerRec(tk++, LAYER.INNER1, 'INNER', 'Inner1', '#c89b00', '#644d00'));
-    lines.push(makeLayerRec(tk++, LAYER.INNER2, 'INNER', 'Inner2', '#00a050', '#005028'));
+    lines.push(makeLayerRec(tk++, LAYER.INNER1, 'SIGNAL', 'Inner1', '#999966', '#4c4c33'));
+    lines.push(makeLayerRec(tk++, LAYER.INNER2, 'SIGNAL', 'Inner2', '#008000', '#004000'));
   }
   lines.push(makeLayerRec(tk++, LAYER.TOP_SILK, 'TOP_SILK', 'Top Silkscreen Layer', '#ffcc00', '#7f6600'));
   lines.push(makeLayerRec(tk++, LAYER.BOTTOM_SILK, 'BOT_SILK', 'Bottom Silkscreen Layer', '#66cc33', '#336619'));
@@ -332,7 +333,49 @@ function appendStandardPcbSingletons(
     });
   }
 
-  // Standard DRC RULE singletons matching real JLCEDA Pro fixtures
+  // Standard DRC RULE singletons matching real JLCEDA Pro v4.1.126 fixtures
+  // JLCPCB 4L standard 5 mil (0.127 mm) copper clearance + 10 mil (0.254 mm) board-outline/hole clearance
+  const safeMil = 5;
+  const edgeMil = 10;
+  const safeMatrix: number[][] = [
+    [safeMil],
+    [safeMil, safeMil],
+    [safeMil, safeMil, safeMil],
+    [safeMil, safeMil, safeMil, safeMil],
+    [safeMil, safeMil, safeMil, safeMil, safeMil],
+    [safeMil, safeMil, safeMil, safeMil, safeMil, safeMil],
+    [safeMil, safeMil, safeMil, safeMil, safeMil, safeMil, safeMil],
+    [edgeMil, edgeMil, edgeMil, edgeMil, edgeMil, edgeMil, edgeMil, edgeMil],
+    [safeMil, safeMil, safeMil, safeMil, safeMil, safeMil, safeMil, edgeMil, safeMil],
+    [safeMil, safeMil, safeMil, safeMil, safeMil, safeMil, safeMil, edgeMil, safeMil, safeMil],
+    [safeMil, safeMil, safeMil, safeMil, safeMil, safeMil, safeMil, edgeMil, safeMil, safeMil, safeMil],
+    [edgeMil, edgeMil, edgeMil, edgeMil, edgeMil, edgeMil, edgeMil, edgeMil, edgeMil, edgeMil, edgeMil],
+    [safeMil, safeMil, safeMil, safeMil, safeMil, safeMil, safeMil, edgeMil, safeMil, safeMil, safeMil, safeMil],
+  ];
+  lines.push({
+    outer: { type: 'RULE_TEMPLATE', ticket: tk++, id: 'RULE_TEMPLATE' },
+    inner: { name: '' },
+  });
+  lines.push({
+    outer: { type: 'RULE_SELECTOR', ticket: tk++, id: JSON.stringify(['RULE_SELECTOR', ['NET', '']]) },
+    inner: {
+      ruleOrder: 4,
+      ruleKeyValue: {},
+      copperValue: { COPPER: 'default' },
+      innerPlaneValue: { PLANE: 'default' },
+    },
+  });
+  lines.push({
+    outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'SAFE', 'copperThickness1oz']) },
+    inner: {
+      ruleState: 'DEFAULT',
+      ruleContext: {
+        unit: 'mil',
+        isForAll: 'ALL',
+        safeSpacing: [{ layerId: 1, isOpen: true, content: safeMatrix, columnNames: [] }],
+      },
+    },
+  });
   lines.push({
     outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'OTHER', 'otherClearance']) },
     inner: {
@@ -632,6 +675,7 @@ export function buildGuidePlateCavityPolygon(opts: {
 function buildCarrierEpcb2Content(
   projectName: string,
   carrierUuid: string,
+  boardCarrierUuid: string,
   layout: CarrierLayoutPlan,
   plan: DftPlanResult,
 ): string {
@@ -892,7 +936,7 @@ function buildCarrierEpcb2Content(
   });
   lines.push({
     outer: { type: 'META', ticket: tk++, id: 'META' },
-    inner: { board: '', parent: '', title: 'carrier', source: '', zIndex: 0 },
+    inner: { board: boardCarrierUuid, parent: '', title: 'carrier', source: '', zIndex: null },
   });
   lines.push({ outer: { type: 'CANVAS', ticket: tk++, id: 'CANVAS' }, inner: CANVAS_DEFAULTS });
   tk = appendStandardPcbSingletons(
@@ -1132,6 +1176,7 @@ function buildGuidePlateEpcb2Content(
   dutPcb: ParsedPcb,
   projectName: string,
   guideUuid: string,
+  boardGuideUuid: string,
   layout: CarrierLayoutPlan,
   plan: DftPlanResult,
 ): { content: string; stats: EmittedFixtureResult['guidePlateStats'] } {
@@ -1167,7 +1212,7 @@ function buildGuidePlateEpcb2Content(
   });
   lines.push({
     outer: { type: 'META', ticket: tk++, id: 'META' },
-    inner: { board: '', parent: '', title: 'guide_plate', source: '', zIndex: 0 },
+    inner: { board: boardGuideUuid, parent: '', title: 'guide_plate', source: '', zIndex: null },
   });
   lines.push({ outer: { type: 'CANVAS', ticket: tk++, id: 'CANVAS' }, inner: CANVAS_DEFAULTS });
   tk = appendStandardPcbSingletons(lines, tk, 2, mmToMil(0.2), mmToMil(0.2));
@@ -1318,7 +1363,7 @@ export function writeOptInDutUntentPatch(
     const last = appended[appended.length - 1]!;
     appended[appended.length - 1] = last.endsWith('|') ? last.slice(0, -1) : last;
   }
-  const finalContent = `${baseWithPipe}\n${appended.join('\n')}\n`;
+  const finalContent = `${baseWithPipe}\n${appended.join('\n')}`;
 
   fs.mkdirSync(path.dirname(destPath), { recursive: true });
   fs.writeFileSync(destPath, finalContent, 'utf8');
@@ -1353,6 +1398,57 @@ export function emitFixtureProject(
   const carrierPcbUuid = detUuid16(`${safeName}:pcb:carrier`);
   const guidePcbUuid = detUuid16(`${safeName}:pcb:guide`);
 
+  const configCrdt = serializeCrdtLines([
+    {
+      outer: { type: 'DOCHEAD', ticket: 1 },
+      inner: {
+        docType: 'BOARD',
+        client: 'pfg2000000000001',
+        uuid: boardCarrierUuid,
+        updateTime: 1796600000000,
+        version: '1796600000000',
+        editVersion: '4.1.126',
+        user: {},
+      },
+    },
+    {
+      outer: { type: 'META', ticket: 1, id: 'META' },
+      inner: { title: 'CarrierPCB', zIndex: 1 },
+    },
+    {
+      outer: { type: 'DOCHEAD', ticket: 1 },
+      inner: {
+        docType: 'BOARD',
+        client: 'pfg2000000000001',
+        uuid: boardGuideUuid,
+        updateTime: 1796600000000,
+        version: '1796600000000',
+        editVersion: '4.1.126',
+        user: {},
+      },
+    },
+    {
+      outer: { type: 'META', ticket: 1, id: 'META' },
+      inner: { title: 'FR4LocatingPlate', zIndex: 2 },
+    },
+    {
+      outer: { type: 'DOCHEAD', ticket: 1 },
+      inner: {
+        docType: 'CONFIG',
+        client: 'pfg2000000000001',
+        uuid: 'CONFIG',
+        updateTime: 1796600000000,
+        version: '1796600000000',
+        editVersion: '4.1.126',
+        user: {},
+      },
+    },
+    {
+      outer: { type: 'META', ticket: 2, id: 'META' },
+      inner: { defaultSheet: '' },
+    },
+  ]);
+
   // Verified A1 multi-board `.eprj3` manifest matching `RA6E2.eprj3` & `easyeda-viewer/src/core/parse/eprj3.ts`!
   const manifest = {
     name: safeName,
@@ -1373,6 +1469,7 @@ export function emitFixtureProject(
     branch_uuid: '',
     pcb_count: 2,
     format: 'folder',
+    config: configCrdt,
     profile: {
       boards: {
         [boardCarrierUuid]: {
@@ -1393,6 +1490,8 @@ export function emitFixtureProject(
           uuid: carrierPcbUuid,
           title: 'carrier',
           board: boardCarrierUuid,
+          zIndex: null,
+          parent_uuid: '',
           source: '',
           version: '1796600000000',
           updateTime: 1796600000000,
@@ -1401,6 +1500,8 @@ export function emitFixtureProject(
           uuid: guidePcbUuid,
           title: 'guide_plate',
           board: boardGuideUuid,
+          zIndex: null,
+          parent_uuid: '',
           source: '',
           version: '1796600000000',
           updateTime: 1796600000000,
@@ -1414,8 +1515,8 @@ export function emitFixtureProject(
   const carrierPcbPath = path.join(pcbDir, 'carrier.epcb2');
   const guidePlatePcbPath = path.join(pcbDir, 'guide_plate.epcb2');
 
-  const carrierContent = buildCarrierEpcb2Content(projectName, carrierPcbUuid, layout, plan);
-  const guide = buildGuidePlateEpcb2Content(dutPcb, projectName, guidePcbUuid, layout, plan);
+  const carrierContent = buildCarrierEpcb2Content(projectName, carrierPcbUuid, boardCarrierUuid, layout, plan);
+  const guide = buildGuidePlateEpcb2Content(dutPcb, projectName, guidePcbUuid, boardGuideUuid, layout, plan);
 
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
   fs.writeFileSync(carrierPcbPath, carrierContent, 'utf8');

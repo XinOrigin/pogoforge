@@ -333,12 +333,16 @@ export function buildCarrierLayout(
   // - For dense multi-edge ICT boards, sort monotonically along each edge so river lines minimize crossings.
   const selectedProbeByRef = new Map<string, SelectedProbe>(probesList.map((p) => [p.probeRef, p]));
   const isHighVoltageNet = (netName: string): boolean =>
-    /(^|[^0-9A-Z])(\+?5V|VBUS|USB_VBUS|VIN|V_IN|12V|24V|VBAT|VEXT)([^0-9A-Z]|$)/i.test(netName);
+    /(^|[^0-9A-Z])(\+?5V|VBUS|USB_VBUS|VIN|V_IN|12V|24V|VBAT|VEXT|PACK_4S|VPWR)([^0-9A-Z]|$)/i.test(netName);
   const isLogicDebugNet = (netName: string, cat: string | null | undefined): boolean =>
-    cat === 'SWD_JTAG' ||
-    cat === 'RESET_BOOT' ||
-    cat === 'UART_DEBUG' ||
-    /(SWDIO|SWCLK|SWO|TMS|TCK|TDI|TDO|NRST|RESET|TXD?|RXD?|BOOT|IO0)/i.test(netName);
+    !isHighVoltageNet(netName) &&
+    cat !== 'POWER' &&
+    cat !== 'GROUND' &&
+    (cat === 'SWD_JTAG' ||
+      cat === 'RESET_BOOT' ||
+      cat === 'UART_DEBUG' ||
+      cat === 'I2C_SPI' ||
+      /(SWDIO|SWCLK|SWO|TMS|TCK|TDI|TDO|NRST|RESET|TXD?|RXD?|BOOT|IO0|SPI|I2C|SDA|SCL|CAN|ENC_|UART)/i.test(netName));
 
   const bringupPinRank = (cp: CarrierProbePad): [number, number, string] => {
     const sp = selectedProbeByRef.get(cp.probeRef);
@@ -394,6 +398,47 @@ export function buildCarrierLayout(
       });
     } else {
       list.sort(monotonicCmp);
+      // Local HV-quarantine pass on dense multi-edge ICT headers:
+      // Preserve monotonic river order for 95%+ of pins while pushing >=5V/VBAT/VBUS rails
+      // to the nearest header end behind a GND or non-logic buffer pin so HV NEVER abuts logic/debug pins!
+      const hvIndices: number[] = [];
+      for (let i = 0; i < list.length; i++) {
+        if (isHighVoltageNet(list[i]!.netName)) hvIndices.push(i);
+      }
+      if (hvIndices.length > 0 && hvIndices.length < list.length) {
+        const hvPins = hvIndices.map((i) => list[i]!);
+        const rest = list.filter((p) => !isHighVoltageNet(p.netName));
+        const avgHvIdx = hvIndices.reduce((s, i) => s + i, 0) / hvIndices.length;
+        const placeAtStart = avgHvIdx < list.length / 2;
+
+        // Pick a GND guard pin if present in this header, else a non-logic/non-debug buffer pin (e.g. 3V3 / analog)
+        const findGuardIdx = (arr: CarrierProbePad[], fromStart: boolean): number => {
+          const isGnd = (p: CarrierProbePad) => selectedProbeByRef.get(p.probeRef)?.category === 'GROUND';
+          const isSafeBuffer = (p: CarrierProbePad) => {
+            const cat = selectedProbeByRef.get(p.probeRef)?.category ?? null;
+            return !isLogicDebugNet(p.netName, cat);
+          };
+          if (fromStart) {
+            let idx = arr.findIndex(isGnd);
+            if (idx < 0) idx = arr.findIndex(isSafeBuffer);
+            return idx;
+          }
+          for (let i = arr.length - 1; i >= 0; i--) if (isGnd(arr[i]!)) return i;
+          for (let i = arr.length - 1; i >= 0; i--) if (isSafeBuffer(arr[i]!)) return i;
+          return -1;
+        };
+
+        const guardIdx = findGuardIdx(rest, placeAtStart);
+        let guardPin: CarrierProbePad | null = null;
+        if (guardIdx >= 0) {
+          guardPin = rest.splice(guardIdx, 1)[0]!;
+        }
+
+        const reordered = placeAtStart
+          ? [...hvPins, ...(guardPin ? [guardPin] : []), ...rest]
+          : [...rest, ...(guardPin ? [guardPin] : []), ...hvPins];
+        list.splice(0, list.length, ...reordered);
+      }
     }
   };
 
@@ -853,14 +898,30 @@ export function buildCarrierLayout(
         }
       }
 
-      // Layer change via (through-hole via pierces ALL layers: verify no foreign copper on any layer at this cell)
+      // Layer change via (through-hole via pierces ALL layers: verify a 1-cell clearance halo around the via
+      // has no foreign copper or PTH keepouts on any layer so the exact geometric DRC gate below accepts it!)
       if (numLayers > 1 && blocked[rem] === 0 && (c !== sc || r !== sr) && (c !== ec || r !== er)) {
         let allLayersFreeForVia = true;
-        for (let cl = 0; cl < numLayers; cl++) {
-          const o = layerOcc[cl * layerSize + rem]!;
-          if (o !== 0 && o !== nIdx) {
-            allLayersFreeForVia = false;
-            break;
+        for (let dr = -1; dr <= 1 && allLayersFreeForVia; dr++) {
+          for (let dc = -1; dc <= 1 && allLayersFreeForVia; dc++) {
+            const vc = c + dc;
+            const vr = r + dr;
+            if (vc < 1 || vc >= cols - 1 || vr < 1 || vr >= rows - 1) {
+              allLayersFreeForVia = false;
+              break;
+            }
+            const vIdx2d = vr * cols + vc;
+            if (blocked[vIdx2d] === 1) {
+              allLayersFreeForVia = false;
+              break;
+            }
+            for (let cl = 0; cl < numLayers; cl++) {
+              const o = layerOcc[cl * layerSize + vIdx2d]!;
+              if (o !== 0 && o !== nIdx) {
+                allLayersFreeForVia = false;
+                break;
+              }
+            }
           }
         }
         if (allLayersFreeForVia) {

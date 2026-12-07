@@ -162,6 +162,9 @@ function parsePadShapeDimensions(inner: Record<string, unknown>): {
   width: number;
   height: number;
   holeDiameter: number;
+  holeType: string;
+  holeWidth: number;
+  holeHeight: number;
   shapeType: string;
 } {
   const dp = (inner.defaultPad ?? {}) as Record<string, unknown>;
@@ -180,12 +183,16 @@ function parsePadShapeDimensions(inner: Record<string, unknown>): {
   if (height <= 0) height = width;
 
   const holeType = str(hole.holeType, 'NONE');
+  let holeWidth = 0;
+  let holeHeight = 0;
   let holeDiameter = 0;
   if (holeType !== 'NONE' && holeType !== '') {
-    holeDiameter = Math.max(num(hole.width, 0), num(hole.height, 0));
+    holeWidth = num(hole.width, 0);
+    holeHeight = num(hole.height, 0);
+    holeDiameter = Math.max(holeWidth, holeHeight);
   }
 
-  return { width, height, holeDiameter, shapeType };
+  return { width, height, holeDiameter, holeType, holeWidth, holeHeight, shapeType };
 }
 
 /**
@@ -381,7 +388,7 @@ export function parsePcbFile(pcbFilePath: string, titleOverride?: string): Parse
           fpOriginY,
         );
         const rawPadLayer = num(pd.layerId, LAYER.TOP);
-        const { width, height, holeDiameter, shapeType } = parsePadShapeDimensions(pd);
+        const { width, height, holeDiameter, holeType, holeWidth, holeHeight, shapeType } = parsePadShapeDimensions(pd);
         const plated = pd.plated !== false;
         const isThroughHole = rawPadLayer === LAYER.MULTI || holeDiameter > 0;
         const worldLayer = isThroughHole
@@ -409,6 +416,9 @@ export function parsePcbFile(pcbFilePath: string, titleOverride?: string): Parse
           width,
           height,
           holeDiameter,
+          holeType,
+          holeWidth,
+          holeHeight,
           plated,
           layerId: worldLayer,
           padType: str(pd.padType, 'NORMAL'),
@@ -496,7 +506,7 @@ export function parsePcbFile(pcbFilePath: string, titleOverride?: string): Parse
   // Parse standalone PCB PADs (including standalone TEST pads, MARKER fiducials, and NPTH tooling holes)
   for (const rec of getLiveAtoms(pcbDoc, 'PAD')) {
     const pd = rec.inner!;
-    const { width, height, holeDiameter, shapeType } = parsePadShapeDimensions(pd);
+    const { width, height, holeDiameter, holeType, holeWidth, holeHeight, shapeType } = parsePadShapeDimensions(pd);
     const plated = pd.plated !== false;
     const padInfo: PadInfo = {
       id: str(rec.outer.id),
@@ -511,6 +521,9 @@ export function parsePcbFile(pcbFilePath: string, titleOverride?: string): Parse
       width,
       height,
       holeDiameter,
+      holeType,
+      holeWidth,
+      holeHeight,
       plated,
       layerId: num(pd.layerId, LAYER.MULTI),
       padType: str(pd.padType, 'NORMAL'),
