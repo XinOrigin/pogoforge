@@ -16,9 +16,11 @@ fi
 LCEDA_VER="${LCEDA_VER:-4.1.126}"
 LCEDA_URL="https://image.lceda.cn/files/lceda-pro-linux-x64-${LCEDA_VER}.zip"
 WORK_DIR="${WORK_DIR:-/tmp/lceda-cloud-verify}"
+CACHE_DIR="${LCEDA_CACHE_DIR:-${WORK_DIR}}"
+ZIP_PATH="${CACHE_DIR}/lceda-pro-linux-x64-${LCEDA_VER}.zip"
 LOG_DIR="${WORK_DIR}/logs"
 
-mkdir -p "${LOG_DIR}"
+mkdir -p "${LOG_DIR}" "${CACHE_DIR}"
 
 if [[ "${SKIP_BUILD}" -eq 0 ]]; then
   echo "[Cloud Verify] Building and running offline demo..."
@@ -27,9 +29,20 @@ if [[ "${SKIP_BUILD}" -eq 0 ]]; then
   npm run demo
 fi
 
-echo "[Cloud Verify] Downloading official JLCEDA Pro Linux x64 v${LCEDA_VER}..."
-curl -fsSL --retry 3 --max-time 240 "${LCEDA_URL}" -o "${WORK_DIR}/lceda-pro.zip"
-unzip -q -o "${WORK_DIR}/lceda-pro.zip" -d "${WORK_DIR}/lceda-pro"
+if [[ -s "${ZIP_PATH}" ]] && unzip -tqq "${ZIP_PATH}" >/dev/null 2>&1; then
+  echo "[Cloud Verify] Reusing cached official JLCEDA Pro Linux x64 v${LCEDA_VER} zip: ${ZIP_PATH}"
+else
+  echo "[Cloud Verify] Downloading official JLCEDA Pro Linux x64 v${LCEDA_VER}..."
+  rm -f "${ZIP_PATH}" "${ZIP_PATH}.aria2"
+  if command -v aria2c >/dev/null 2>&1; then
+    aria2c --allow-overwrite=true --continue=true --max-connection-per-server=16 --split=16 --min-split-size=4M \
+      --max-tries=5 --retry-wait=3 --summary-interval=0 --console-log-level=warn \
+      -d "${CACHE_DIR}" -o "$(basename "${ZIP_PATH}")" "${LCEDA_URL}"
+  else
+    curl -fsSL -C - --retry 3 --max-time 600 "${LCEDA_URL}" -o "${ZIP_PATH}"
+  fi
+fi
+unzip -q -o "${ZIP_PATH}" -d "${WORK_DIR}/lceda-pro"
 
 LCEDA_BIN="$(find "${WORK_DIR}/lceda-pro" -maxdepth 3 -type f -name 'lceda-pro' | head -n 1)"
 if [[ -z "${LCEDA_BIN}" ]]; then

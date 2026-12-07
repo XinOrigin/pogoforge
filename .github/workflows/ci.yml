@@ -37,7 +37,7 @@ jobs:
     name: Official JLCEDA Pro Linux CLI Format Verification
     runs-on: ubuntu-latest
     needs: offline-test-and-demo
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,16 +48,25 @@ jobs:
         with:
           name: pogoforge-demo-artifacts
           path: out/demo/
-      - name: Install Linux Headless Electron Runtime Dependencies
+      - name: Cache Official JLCEDA Pro Linux x64 Package
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/lceda-pro
+          key: lceda-pro-linux-x64-4.1.126
+      - name: Install Linux Headless Electron Runtime Dependencies & aria2
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            xvfb libgtk-3-0 libnss3 libgbm1 libdrm2 libatk-bridge2.0-0 \
+            aria2 xvfb libgtk-3-0 libnss3 libgbm1 libdrm2 libatk-bridge2.0-0 \
             libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libcups2 \
             || true
           sudo apt-get install -y --no-install-recommends libasound2t64 || sudo apt-get install -y --no-install-recommends libasound2 || true
       - name: Run Official lceda-pro format validate
-        run: bash scripts/cloud-verify-lceda.sh --skip-build
+        env:
+          LCEDA_CACHE_DIR: ${{ github.workspace }}/../.lceda-cache
+        run: |
+          mkdir -p "$HOME/.cache/lceda-pro"
+          LCEDA_CACHE_DIR="$HOME/.cache/lceda-pro" bash scripts/cloud-verify-lceda.sh --skip-build
       - name: Upload Official lceda-pro Verification Logs
         if: always()
         uses: actions/upload-artifact@v4
