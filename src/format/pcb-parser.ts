@@ -8,9 +8,14 @@ import {
 } from './crdt-core.js';
 import {
   bboxFromPoints,
+  dist2D,
   extractPolygonPoints,
   milToMm,
+  polygonSignedArea,
   remapBottomLayer,
+  stitchClosedLoops,
+  tessellateArcPoints,
+  tessellateThreePointArc,
   transformFootprintPoint,
 } from './geometry.js';
 import {
@@ -32,6 +37,125 @@ import {
   type TrackSegment,
   type ViaInfo,
 } from './types.js';
+
+declare module './types.js' {
+  interface ParsedPcb {
+    /** Non-fatal parser warnings (e.g., `OUTLINE_FALLBACK_TO_PAD_BBOX`). */
+    parseWarnings?: string[];
+    /** Backwards-compatible alias for `parseWarnings`. */
+    warnings?: string[];
+  }
+}
+
+const LEGACY_FORMAT_ERROR_ZH =
+  '检测到旧版/标准版工程格式（未含 .epcb2）。请在嘉立创 EDA 专业版中打开后，选择「文件 → 另存为文件夹工程 (.eprj3)」或导出含 .epcb2 的 .epro2/.zip 再拖入。';
+const LEGACY_FORMAT_ERROR_EN =
+  'Detected legacy Standard Edition or Pro v1 (.epro/.epcb/.json) project format without .epcb2. Open it in JLCEDA Pro / EasyEDA Pro, then choose "File -> Save As Folder Project (.eprj3)" or export a .epro2/.zip containing .epcb2.';
+
+function buildLegacyFormatError(detail: string): Error {
+  return new Error(`${LEGACY_FORMAT_ERROR_ZH} (${detail}) ${LEGACY_FORMAT_ERROR_EN}`);
+}
+
+/**
+ * Inspect a single text payload to check whether it is EasyEDA Standard Edition JSON
+ * or EasyEDA Pro v1 `.epcb` array-stream format rather than V3 CRDT `.epcb2`.
+ */
+function detectLegacyTextFormat(content: string, fileName = ''): string | null {
+  const trimmed = content.trimStart();
+  const lower = fileName.toLowerCase();
+
+  // EasyEDA Pro v1 `.epcb` line-array format (e.g. `["DOCTYPE","PCB","1.7"]`)
+  if (/^\[\s*"(?:DOCTYPE|HEAD|CANVAS|LAYER)"/i.test(trimmed)) {
+    return `legacy Pro v1 stream in ${fileName || '<memory>'}`;
+  }
+
+  if (trimmed.startsWith('{') && !trimmed.includes('||')) {
+    try {
+      const obj = JSON.parse(trimmed) as Record<string, unknown>;
+      const head =
+        obj.head && typeof obj.head === 'object' ? (obj.head as Record<string, unknown>) : null;
+      const docTypeRaw = obj.docType ?? head?.docType;
+      const isNumericDocType =
+        typeof docTypeRaw === 'number' ||
+        (typeof docTypeRaw === 'string' && /^\d+$/.test(docTypeRaw.trim()));
+      if (isNumericDocType) {
+        return `EasyEDA Standard JSON docType=${String(docTypeRaw)} in ${fileName || '<memory>'}`;
+      }
+      if (typeof obj.canvas === 'string' && obj.canvas.startsWith('CA~')) {
+        return `EasyEDA Standard canvas payload in ${fileName || '<memory>'}`;
+      }
+      if (
+        Array.isArray(obj.shape) &&
+        obj.shape.some(
+          (s) =>
+            typeof s === 'string' &&
+            /^(?:TRACK|PAD|VIA|HOLE|SOLIDREGION|LIB|COPPERAREA|ARC)~/.test(s),
+        )
+      ) {
+        return `EasyEDA Standard shape array in ${fileName || '<memory>'}`;
+      }
+      if (
+        typeof obj.editorVersion === 'string' ||
+        typeof head?.editorVersion === 'string' ||
+        (lower.endsWith('project.json') && (obj.boards || obj.pcbs || obj.schematics || obj.config))
+      ) {
+        return `EasyEDA legacy project/editor JSON in ${fileName || '<memory>'}`;
+      }
+    } catch {
+      // Not valid JSON; check extension hint below
+    }
+  }
+
+  if (
+    lower.endsWith('.epcb') ||
+    lower.endsWith('.epro') ||
+    lower.endsWith('.esch') ||
+    lower.endsWith('.eprj')
+  ) {
+    return `legacy extension ${fileName}`;
+  }
+  return null;
+}
+
+/**
+ * Inspect an archive or in-memory file set lacking `.epcb2` for legacy Standard Edition JSON
+ * or `.epro` v1 project markers.
+ */
+function detectLegacyProjectFormat(
+  archiveName: string,
+  entryNames: string[],
+  sampleTexts: Array<{ name: string; content: string }>,
+): string | null {
+  const lowerName = archiveName.toLowerCase();
+  if (lowerName.endsWith('.epro') || lowerName.endsWith('.epcb') || lowerName.endsWith('.eprj')) {
+    return `archive "${archiveName}"`;
+  }
+
+  const legacyExtEntries = entryNames.filter((p) => {
+    const l = p.toLowerCase();
+    return (
+      l.endsWith('.epcb') ||
+      l.endsWith('.esch') ||
+      l.endsWith('.epro') ||
+      l.endsWith('.eprj') ||
+      l.endsWith('.efoo') ||
+      l.endsWith('.esym') ||
+      l.endsWith('/project.json') ||
+      l === 'project.json'
+    );
+  });
+
+  for (const sample of sampleTexts) {
+    const detail = detectLegacyTextFormat(sample.content, sample.name);
+    if (detail) return detail;
+  }
+
+  if (legacyExtEntries.length > 0) {
+    return `legacy files: ${legacyExtEntries.slice(0, 3).join(', ')}`;
+  }
+
+  return null;
+}
 
 function num(v: unknown, fallback = 0): number {
   const n = Number(v);
@@ -193,6 +317,10 @@ export function parsePcbContent(
   const stream = parseCrdtStream(content, pcbFilePath);
   const pcbDoc = stream.docs.find((d) => d.docType === 'PCB' && !d.deleted);
   if (!pcbDoc) {
+    const legacyDetail = detectLegacyTextFormat(content, pcbFilePath);
+    if (legacyDetail) {
+      throw buildLegacyFormatError(legacyDetail);
+    }
     throw new Error(`No live PCB DOCHEAD segment found in ${pcbFilePath}`);
   }
 
@@ -264,9 +392,11 @@ export function parsePcbContent(
   const tracks: TrackSegment[] = [];
   for (const rec of getLiveAtoms(pcbDoc, 'LINE')) {
     const d = rec.inner!;
+    const layerId = num(d.layerId, LAYER.TOP);
+    if (layerId === LAYER.OUTLINE) continue;
     tracks.push({
       id: str(rec.outer.id),
-      layerId: num(d.layerId, LAYER.TOP),
+      layerId,
       netName: str(d.netName),
       x1: num(d.startX),
       y1: num(d.startY),
@@ -530,24 +660,155 @@ export function parsePcbContent(
     }
   }
 
-  let outlinePoly: Point2D[] = [];
-  let outlinePolyType = 'NONE';
-  let bestOutlineArea = -1;
+  const parseWarnings: string[] = [];
+  const OUTLINE_STITCH_TOL_MIL = 3.0; // <= 3.0 mil (~0.076 mm) endpoint stitch tolerance
+
+  interface OutlineCandidate {
+    poly: Point2D[];
+    polyType: string;
+    area: number;
+    fromRectPrimitive: boolean;
+  }
+
+  const closedOutlineCandidates: OutlineCandidate[] = [];
+  const implicitPolyCandidates: OutlineCandidate[] = [];
+  const openOutlineSegments: Point2D[][] = [];
+
   for (const rec of getLiveAtoms(pcbDoc, 'POLY')) {
     const d = rec.inner!;
     if (num(d.layerId) !== LAYER.OUTLINE) continue;
-    const pts = extractPolygonPoints(d.path, 1);
-    if (pts.length < 3) continue;
-    const b = bboxFromPoints(pts);
-    const area = (b.maxX - b.minX) * (b.maxY - b.minY);
-    if (area > bestOutlineArea) {
-      bestOutlineArea = area;
-      outlinePoly = pts;
-      outlinePolyType = str(d.polyType, 'NORMAL');
+    const rawPath = d.path;
+    const isRectPrim = Array.isArray(rawPath) && rawPath[0] === 'R';
+    const isCirclePrim = Array.isArray(rawPath) && rawPath[0] === 'CIRCLE';
+    const pts = extractPolygonPoints(rawPath, 1);
+    if (pts.length < 2) continue;
+
+    const polyType = str(d.polyType, 'NORMAL');
+    const isExplicitlyClosed =
+      isRectPrim ||
+      isCirclePrim ||
+      (pts.length >= 3 && dist2D(pts[0]!, pts[pts.length - 1]!) <= OUTLINE_STITCH_TOL_MIL);
+
+    if (isExplicitlyClosed && pts.length >= 3) {
+      const area = Math.abs(polygonSignedArea(pts));
+      if (area > 1.0) {
+        closedOutlineCandidates.push({
+          poly: pts,
+          polyType,
+          area,
+          fromRectPrimitive: isRectPrim,
+        });
+      }
+    } else {
+      openOutlineSegments.push(pts);
+      if (pts.length >= 3) {
+        const area = Math.abs(polygonSignedArea(pts));
+        if (area > 1.0) {
+          implicitPolyCandidates.push({
+            poly: pts,
+            polyType,
+            area,
+            fromRectPrimitive: false,
+          });
+        }
+      }
     }
   }
 
-  if (outlinePoly.length === 4 && pads.length > 0) {
+  // Also extract Layer 11 LINE primitives (common on real OSHWHUB / DXF-imported boards)
+  for (const rec of getLiveAtoms(pcbDoc, 'LINE')) {
+    const d = rec.inner!;
+    if (num(d.layerId) !== LAYER.OUTLINE) continue;
+    const p1: Point2D = { x: num(d.startX), y: num(d.startY) };
+    const p2: Point2D = { x: num(d.endX), y: num(d.endY) };
+    if (dist2D(p1, p2) > 1e-6) {
+      openOutlineSegments.push([p1, p2]);
+    }
+  }
+
+  // Also extract Layer 11 ARC primitives (TPcbArc: startX/startY/endX/endY/angle, or 3-point/center fallback)
+  for (const rec of getLiveAtoms(pcbDoc, 'ARC')) {
+    const d = rec.inner!;
+    if (num(d.layerId) !== LAYER.OUTLINE) continue;
+    const start: Point2D = { x: num(d.startX), y: num(d.startY) };
+    const end: Point2D = { x: num(d.endX), y: num(d.endY) };
+    const hasAngle = d.angle !== undefined && d.angle !== null && Number.isFinite(Number(d.angle));
+    const hasRefer =
+      d.referX !== undefined &&
+      d.referY !== undefined &&
+      Number.isFinite(Number(d.referX)) &&
+      Number.isFinite(Number(d.referY));
+
+    if (
+      d.centerX !== undefined &&
+      d.centerY !== undefined &&
+      (dist2D(start, end) <= 1e-4 || (hasAngle && Math.abs(Number(d.angle)) >= 359.9))
+    ) {
+      const cx = num(d.centerX);
+      const cy = num(d.centerY);
+      const r =
+        d.radius !== undefined && Number(d.radius) > 0
+          ? Math.abs(num(d.radius))
+          : dist2D({ x: cx, y: cy }, start);
+      if (r > 1e-3) {
+        const circlePts: Point2D[] = [];
+        for (let i = 0; i < 32; i++) {
+          const a = (i * 2 * Math.PI) / 32;
+          circlePts.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) });
+        }
+        closedOutlineCandidates.push({
+          poly: circlePts,
+          polyType: 'BOARD_OUTLINE_STITCHED',
+          area: Math.abs(polygonSignedArea(circlePts)),
+          fromRectPrimitive: false,
+        });
+      }
+      continue;
+    }
+
+    if (dist2D(start, end) <= 1e-6) continue;
+    if (hasAngle) {
+      const arcPts = tessellateArcPoints(start, end, Number(d.angle));
+      openOutlineSegments.push([start, ...arcPts]);
+    } else if (hasRefer) {
+      const refer: Point2D = { x: num(d.referX), y: num(d.referY) };
+      const arcPts = tessellateThreePointArc(start, refer, end);
+      openOutlineSegments.push([start, ...arcPts]);
+    } else {
+      openOutlineSegments.push([start, end]);
+    }
+  }
+
+  if (openOutlineSegments.length > 0) {
+    const stitchedLoops = stitchClosedLoops(openOutlineSegments, OUTLINE_STITCH_TOL_MIL);
+    for (const loop of stitchedLoops) {
+      const area = Math.abs(polygonSignedArea(loop));
+      if (area > 1.0) {
+        closedOutlineCandidates.push({
+          poly: loop,
+          polyType: 'BOARD_OUTLINE_STITCHED',
+          area,
+          fromRectPrimitive: false,
+        });
+      }
+    }
+  }
+
+  let outlinePoly: Point2D[] = [];
+  let outlinePolyType = 'NONE';
+  let outlineFromRectPrimitive = false;
+
+  const rankedOutlineCandidates =
+    closedOutlineCandidates.length > 0 ? closedOutlineCandidates : implicitPolyCandidates;
+  if (rankedOutlineCandidates.length > 0) {
+    rankedOutlineCandidates.sort((a, b) => b.area - a.area);
+    const best = rankedOutlineCandidates[0]!;
+    outlinePoly = best.poly;
+    outlinePolyType = best.polyType;
+    outlineFromRectPrimitive = best.fromRectPrimitive;
+  }
+
+  if (outlineFromRectPrimitive && outlinePoly.length === 4 && pads.length > 0) {
     const countInside = (poly: Point2D[]): number => {
       const bb = bboxFromPoints(poly);
       let cnt = 0;
@@ -579,6 +840,7 @@ export function parsePcbContent(
     const fallbackPts: Point2D[] = [
       ...pads.map((p) => ({ x: p.x, y: p.y })),
       ...vias.map((v) => ({ x: v.x, y: v.y })),
+      ...components.map((c) => ({ x: c.x, y: c.y })),
     ];
     outlineBBox = bboxFromPoints(fallbackPts);
     outlinePoly = [
@@ -587,6 +849,10 @@ export function parsePcbContent(
       { x: outlineBBox.maxX, y: outlineBBox.maxY },
       { x: outlineBBox.minX, y: outlineBBox.maxY },
     ];
+    outlinePolyType = 'FALLBACK_PAD_BBOX';
+    parseWarnings.push(
+      'OUTLINE_FALLBACK_TO_PAD_BBOX: No closed Layer 11 (BOARD_OUTLINE) POLY/LINE/ARC loop found; fell back to pad/component bounding box.',
+    );
   }
 
   const pourIds = new Set<string>();
@@ -665,6 +931,8 @@ export function parsePcbContent(
     solderRule,
     stackup,
     maxTicket,
+    parseWarnings,
+    warnings: parseWarnings,
     stream,
   };
 }
@@ -717,6 +985,21 @@ export function loadProjectFromMemoryFiles(
 
   const epcbEntries = entries.filter(([k]) => k.toLowerCase().endsWith('.epcb2'));
   if (epcbEntries.length === 0) {
+    const sampleTexts = entries
+      .filter(([k]) => {
+        const l = k.toLowerCase();
+        return l.endsWith('.json') || l.endsWith('.epcb') || l.endsWith('.eprj') || l.endsWith('.epro');
+      })
+      .slice(0, 8)
+      .map(([name, content]) => ({ name, content }));
+    const legacyDetail = detectLegacyProjectFormat(
+      fallbackName,
+      entries.map(([k]) => k),
+      sampleTexts,
+    );
+    if (legacyDetail) {
+      throw buildLegacyFormatError(legacyDetail);
+    }
     throw new Error(`No .epcb2 PCB files found in "${fallbackName}"`);
   }
 
@@ -775,13 +1058,44 @@ export function loadProjectFromZipBytes(
     throw new Error(`Failed to unzip archive "${archiveName}": ${(err as Error).message}`);
   }
   const files = new Map<string, string>();
+  const allEntryNames: string[] = [];
+  const legacySamples: Array<{ name: string; content: string }> = [];
+
   for (const [relPath, data] of Object.entries(unzipped)) {
     const lower = relPath.toLowerCase();
     if (lower.startsWith('__macosx/') || relPath.endsWith('/')) continue;
+    allEntryNames.push(relPath);
     if (lower.endsWith('.epcb2') || lower.endsWith('.eprj3') || lower.endsWith('.esch2')) {
       files.set(relPath, strFromU8(data));
+    } else if (
+      legacySamples.length < 8 &&
+      data.byteLength > 0 &&
+      data.byteLength <= 4 * 1024 * 1024 &&
+      (lower.endsWith('.json') ||
+        lower.endsWith('.epcb') ||
+        lower.endsWith('.eprj') ||
+        lower.endsWith('.epro') ||
+        lower.endsWith('.esch'))
+    ) {
+      try {
+        legacySamples.push({ name: relPath, content: strFromU8(data) });
+      } catch {
+        // Ignore non-UTF8 payloads
+      }
     }
   }
-  const fallbackName = baseNameNoExt(baseNameNoExt(archiveName, '.zip'), '.epro2');
+
+  const hasEpcb2 = [...files.keys()].some((k) => k.toLowerCase().endsWith('.epcb2'));
+  if (!hasEpcb2) {
+    const legacyDetail = detectLegacyProjectFormat(archiveName, allEntryNames, legacySamples);
+    if (legacyDetail) {
+      throw buildLegacyFormatError(legacyDetail);
+    }
+  }
+
+  const fallbackName = baseNameNoExt(
+    baseNameNoExt(baseNameNoExt(archiveName, '.zip'), '.epro2'),
+    '.epro',
+  );
   return loadProjectFromMemoryFiles(files, fallbackName, pcbSelector);
 }

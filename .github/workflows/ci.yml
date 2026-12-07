@@ -24,6 +24,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build:web
+      - run: npm run build:eext
       - run: npm test
       - run: npm run demo
       - run: node scripts/fuzz-corpus.mjs

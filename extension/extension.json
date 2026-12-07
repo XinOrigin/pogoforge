@@ -1,0 +1,70 @@
+{
+  "name": "pogoforge-dft-fixture",
+  "uuid": "7f3a9c12e4b84d20a6195c8e3d2f0a14",
+  "displayName": "PogoForge（探针工坊）— 1:1 针床治具编译器",
+  "description": "一键将当前嘉立创 EDA 专业版 PCB 编译为完整 3 层机电测试治具（1:1 探针载板 + 1.2mm FR4 CNC 狗骨定位框 + 水密 3D 顶层压板 DXF/STL/SCAD + BOM + Python HIL）并支持 3D 爆炸图预览。",
+  "version": "1.1.0",
+  "publisher": "XinOrigin",
+  "engines": {
+    "eda": "^2.2.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/XinOrigin/pogoforge"
+  },
+  "categories": "PCB",
+  "keywords": [
+    "DFT",
+    "Pogo-Pin",
+    "Test Fixture",
+    "针床治具",
+    "烧录架",
+    "嘉立创EDA"
+  ],
+  "entry": "./dist/index",
+  "dependentExtensions": {},
+  "headerMenus": {
+    "home": [
+      {
+        "id": "pogoforgeHomeMenu",
+        "title": "PogoForge 探针工坊",
+        "menuItems": [
+          {
+            "id": "pfHomeOpenWorkbench",
+            "title": "打开 3D 爆炸图交互工作台...",
+            "registerFn": "openWorkbench"
+          },
+          {
+            "id": "pfHomeImportCompile",
+            "title": "选择 .epcb2 / .zip 编译 3 层治具...",
+            "registerFn": "forgeFromFileDialog"
+          }
+        ]
+      }
+    ],
+    "pcb": [
+      {
+        "id": "pogoforgePcbMenu",
+        "title": "PogoForge 探针工坊",
+        "menuItems": [
+          {
+            "id": "pfPcbBringup",
+            "title": "一键编译 3 层烧录架 (Bring-Up · P75)",
+            "registerFn": "forgeBringup"
+          },
+          {
+            "id": "pfPcbIct",
+            "title": "一键编译 4L 高密 ICT 治具 (P50 · 过孔开窗)",
+            "registerFn": "forgeIct"
+          },
+          {
+            "id": "pfPcbOpenWorkbench",
+            "title": "打开 3D 五层三明治爆炸图工作台...",
+            "registerFn": "openWorkbench"
+          }
+        ]
+      }
+    ]
+  }
+}

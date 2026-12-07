@@ -71,27 +71,50 @@ test('TC1 — Normal 2L Bring-Up Jig (RA6E2-eprj3): safe SWD pinout, CNC dogbone
     assert.equal(typeof manifestObj.config, 'string');
     assert.ok(manifestObj.config.includes('"docType":"BOARD"') && manifestObj.config.includes('CarrierPCB') && manifestObj.config.includes('FR4LocatingPlate'));
 
-    // Check BOM integrity: distinct receptacle vs pogo pin, coherent M-F standoff + thumb-nut stackup, zero duplicate/placeholder LCSC SKUs
+    // Check BOM integrity: procurement channel split, 1.2mm FR4 cradle, procurable integer standoff + 0.5mm shim, 2L cost tier, zero placeholder LCSC SKUs
     const bomText = fs.readFileSync(res.artifacts.bomCsvPath, 'utf8');
+    assert.ok(bomText.startsWith('Item,Procurement_Channel,Category,'), 'BOM must include Procurement_Channel column');
+    assert.ok(bomText.includes('JLCPCB_PCB_FAB'));
+    assert.ok(bomText.includes('THT_HAND_SOLDER'));
+    assert.ok(bomText.includes('MECH_CNC_3D_PRINT'));
+    assert.ok(bomText.includes('MECH_FASTENER'));
+    assert.ok(bomText.includes('2L <=100x100mm ¥5/Free-Coupon Tier'));
+    assert.ok(bomText.includes('0-Cu 1.2mm FR4') && bomText.includes('mechanical jig, no copper'));
+    assert.ok(bomText.includes('LCSC C124375/C492401'));
     assert.ok(bomText.includes('R75-3W'));
     assert.ok(bomText.includes('P75-H2') || bomText.includes('P75-E2'));
-    assert.ok(bomText.includes('M3x15.5mm + 11mm Male-Female Brass Hex Standoff (M-F)'));
+    assert.ok(bomText.includes('M3x15mm + 11mm Brass Hex Standoff (M-F) + M3x0.5mm Washer (15.5mm effective)'));
+    assert.ok(bomText.includes('M3x15mm-MF11 + 0.5mm shim'));
+    assert.ok(bomText.includes('DIN988-M3x0.5mm-SHIM'));
     assert.ok(bomText.includes('Hold-Down Clamp') && bomText.includes('Thumb-Nuts'));
     assert.ok(!bomText.includes('C2906441'), 'Must not duplicate C2906441 across receptacle and pogo pin');
     assert.ok(!bomText.includes('C2337'), 'Must not hardcode C2337 across arbitrary header pin counts');
     assert.ok(!bomText.includes('C2909800'), 'Must not emit synthetic sequential LCSC SKUs');
+
+    // Check OpenSCAD press-plate documents 1.2 mm FR4 cradle clearance (0.4 mm proud DUT clamping)
+    const scadText = fs.readFileSync(res.artifacts.pressPlateScadPath, 'utf8');
+    assert.ok(scadText.includes('1.2 mm FR4') && scadText.includes('0.4 mm proud'));
 
     // Check microscope HTML renders true polygon cavity
     const html = fs.readFileSync(res.viewerHtmlPath, 'utf8');
     assert.ok(html.includes('PogoForge'));
     assert.ok(html.includes('<polygon points='));
 
-    // Verify Python HIL --dry-run and --flash-cmd emit real pyocd/openocd commands
+    // Verify Python HIL --help exposes --run-flash, and --dry-run/--flash-cmd emit valid OpenOCD -f target/ command
+    const hilHelp = execFileSync('python3', [res.artifacts.testScriptPath, '--help'], { encoding: 'utf8' });
+    assert.ok(hilHelp.includes('--run-flash'), 'fixture_test.py must expose --run-flash CLI flag');
     const hilOut = execFileSync('python3', [res.artifacts.testScriptPath, '--dry-run'], { encoding: 'utf8' });
     assert.ok(hilOut.includes('SWDIO') && hilOut.includes('SWCLK'));
-    assert.ok(hilOut.includes('openocd') && hilOut.includes('pyocd'));
+    assert.ok(hilOut.includes('openocd') && hilOut.includes('-f target/renesas_ra.cfg') && hilOut.includes('pyocd'));
+    const hilDryRunFlash = execFileSync('python3', [res.artifacts.testScriptPath, '--dry-run', '--run-flash'], { encoding: 'utf8' });
+    assert.ok(hilDryRunFlash.includes('DRY-RUN: --run-flash suppressed'));
+    // --run-flash without --probe-csv gate must safely refuse (exit 2)
+    assert.throws(
+      () => execFileSync('python3', [res.artifacts.testScriptPath, '--run-flash'], { stdio: 'pipe' }),
+      (e) => e.status === 2,
+    );
 
-    // Verify Python HIL --probe-csv PASSES valid measurements
+    // Verify Python HIL --probe-csv PASSES valid measurements (both legacy net-keyed and probe_ref-keyed)
     const hil = JSON.parse(fs.readFileSync(res.artifacts.hilManifestPath, 'utf8'));
     const passRows = ['net,ohms_to_gnd,volts,continuity_ohms'];
     for (const r of hil.powerRails) {
@@ -104,6 +127,84 @@ test('TC1 — Normal 2L Bring-Up Jig (RA6E2-eprj3): safe SWD pinout, CNC dogbone
     fs.writeFileSync(passCsv, passRows.join('\n') + '\n', 'utf8');
     const passRun = execFileSync('python3', [res.artifacts.testScriptPath, '--probe-csv', passCsv], { encoding: 'utf8' });
     assert.ok(passRun.includes('PASS'));
+
+    // Probe-ref keyed CSV (multi-probe safe)
+    const probeKeyRows = ['probe_ref,net,ohms_to_gnd,volts,continuity_ohms'];
+    for (const r of hil.powerRails) {
+      const nomV = r.expectedMinVolts !== null ? ((r.expectedMinVolts + r.expectedMaxVolts) / 2).toFixed(2) : '3.30';
+      probeKeyRows.push(`${r.probe},${r.net},1500,${nomV},0.4`);
+    }
+    for (const g of hil.groundReferences) probeKeyRows.push(`${g.probe},${g.net},0.3,0.01,0.3`);
+    for (const d of hil.debugInterface) probeKeyRows.push(`${d.probe},${d.net},10000,3.28,0.5`);
+    const probeKeyCsv = path.join(out, 'pass_by_probe.csv');
+    fs.writeFileSync(probeKeyCsv, probeKeyRows.join('\n') + '\n', 'utf8');
+    const probeKeyRun = execFileSync('python3', [res.artifacts.testScriptPath, '--probe-csv', probeKeyCsv], { encoding: 'utf8' });
+    assert.ok(probeKeyRun.includes('PASS'));
+
+    // Multi-probe duplicate-net isolation + --run-flash execution gate test (2x GND probes TP1 & TP2, 2x 3V3 probes TP3 & TP4)
+    const multiDir = path.join(out, 'hil-multi');
+    fs.mkdirSync(multiDir, { recursive: true });
+    const multiScript = path.join(multiDir, 'fixture_test.py');
+    fs.copyFileSync(res.artifacts.testScriptPath, multiScript);
+    fs.writeFileSync(
+      path.join(multiDir, 'hil_manifest.json'),
+      JSON.stringify({
+        ...hil,
+        powerRails: [
+          { net: '3V3', probe: 'TP3', headerPin: 'J1.1', expectedMinOhmsToGnd: 20, expectedMinVolts: 3.0, expectedMaxVolts: 3.6 },
+          { net: '3V3', probe: 'TP4', headerPin: 'J1.2', expectedMinOhmsToGnd: 20, expectedMinVolts: 3.0, expectedMaxVolts: 3.6 },
+        ],
+        groundReferences: [
+          { net: 'GND', probe: 'TP1', headerPin: 'J1.3' },
+          { net: 'GND', probe: 'TP2', headerPin: 'J1.4' },
+        ],
+        debugInterface: [{ category: 'SWD_JTAG', net: 'SWDIO', probe: 'TP5', headerPin: 'J1.5' }],
+        recommendedFlashCommands: [
+          { tool: 'mockflash', command: 'python3 -c "print(\'MOCK_FLASH_OK\')"', notes: 'Safe mock flash test' },
+          { tool: 'placeholder', command: 'openocd -f interface/cmsis-dap.cfg -f target/<YOUR_MCU>.cfg', notes: 'Placeholder guard' },
+        ],
+      }),
+      'utf8',
+    );
+    // TP2 open GND listed BEFORE passing TP1 GND must NOT be overwritten/masked!
+    const multiFailCsv = path.join(multiDir, 'multi_fail.csv');
+    fs.writeFileSync(
+      multiFailCsv,
+      [
+        'probe_ref,net,ohms_to_gnd,volts,continuity_ohms',
+        'TP2,GND,99.0,0.01,0.3',
+        'TP1,GND,0.2,0.01,0.2',
+        'TP3,3V3,1500,3.30,0.4',
+        'TP4,3V3,1500,3.31,0.4',
+        'TP5,SWDIO,10000,3.28,0.5',
+      ].join('\n') + '\n',
+      'utf8',
+    );
+    assert.throws(
+      () => execFileSync('python3', [multiScript, '--probe-csv', multiFailCsv], { stdio: 'pipe' }),
+      (e) => e.status === 2 && String(e.stdout).includes('TP2/GND'),
+    );
+    // Probe-ref-only CSV (no net column) passes all 5 probes AND runs --run-flash safely via subprocess.run
+    const multiPassCsv = path.join(multiDir, 'multi_pass.csv');
+    fs.writeFileSync(
+      multiPassCsv,
+      [
+        'probe_ref,ohms_to_gnd,volts,continuity_ohms',
+        'TP1,0.2,0.01,0.2',
+        'TP2,0.3,0.02,0.3',
+        'TP3,1500,3.30,0.4',
+        'TP4,1480,3.31,0.4',
+        'TP5,10000,3.28,0.5',
+      ].join('\n') + '\n',
+      'utf8',
+    );
+    const flashOut = execFileSync('python3', [multiScript, '--probe-csv', multiPassCsv, '--run-flash'], { encoding: 'utf8' });
+    assert.ok(flashOut.includes('PASS') && flashOut.includes('MOCK_FLASH_OK'));
+    // Refuses executing <YOUR_MCU> placeholder command
+    assert.throws(
+      () => execFileSync('python3', [multiScript, '--probe-csv', multiPassCsv, '--run-flash', '--flash-tool', 'placeholder'], { stdio: 'pipe' }),
+      (e) => e.status === 2,
+    );
 
     // Verify Python HIL --probe-csv FAILS empty CSV and over-voltage / shorted rail CSV (exit 2)
     const emptyCsv = path.join(out, 'empty.csv');
@@ -207,6 +308,19 @@ test('TC2 — 4L Multi-Layer Stress & L-Shaped Cavity (CyberTrack-A4): 108/108 1
       (v) => v.effectiveBottomExpansion > 0 || v.effectiveTopExpansion > 0,
     );
     assert.ok(untentedVias.length > 20, 'Patched DUT must have newly untented vias on disk');
+
+    // Confirm 4L BOM cost tier NEVER labels a 4L carrier PCB as ¥5 tier, and specifies 1.2mm FR4 cradle + procurable M3x13mm + 0.5mm shim
+    const ctBom = fs.readFileSync(forged.artifacts.bomCsvPath, 'utf8');
+    const carrierBomRow = ctBom.split('\n').find((line) => line.startsWith('1,JLCPCB_PCB_FAB,PCB,'));
+    assert.ok(carrierBomRow, 'Expected PCB1 carrier row in 4L BOM');
+    assert.ok(!carrierBomRow.includes('¥5'), `4L carrier PCB must NEVER be labeled ¥5 tier: ${carrierBomRow}`);
+    assert.ok(
+      carrierBomRow.includes(forged.layout.fitsJlc100x100Cap ? '4L <=100x100mm Economy Tier' : 'Standard Paid Tier'),
+      `Unexpected 4L carrier cost tier: ${carrierBomRow}`,
+    );
+    assert.ok(ctBom.includes('0-Cu 1.2mm FR4'));
+    assert.ok(ctBom.includes('M3x13mm + 12mm Brass Hex Standoff (M-F) + M3x0.5mm Washer (13.5mm effective)'));
+    assert.ok(ctBom.includes('DIN988-M3x0.5mm-SHIM'));
   } finally {
     fs.rmSync(out, { recursive: true, force: true });
   }
@@ -329,6 +443,31 @@ test('TC4 — Malformed Inputs, Zod CLI Flag Validation & 0-Probe Edge Case: exi
     const zeroPlan = planFixture({ inputPath: emptyPcb, profile: 'bringup', side: 'auto', pogo: 'P75' });
     assert.equal(zeroPlan.plan.targetNetsCount, 0);
     assert.equal(zeroPlan.plan.coveragePct, 0, '0-probe board must report 0% coverage, not 100%');
+
+    // 4D: High-speed stub true point-to-line-segment projection (A02):
+    // Mid-trace pad on 40mm USB_DP track (20mm from both endpoints, 0mm off-segment) MUST NOT suffer false stub rejection,
+    // while an off-trace 7.6mm stub pad on USB_DM MUST be rejected with STUB_BUDGET_EXCEEDED.
+    const stubPcb = path.join(out, 'hs_stub_test.epcb2');
+    fs.writeFileSync(
+      stubPcb,
+      [
+        '{"type":"DOCHEAD","ticket":1}||{"docType":"PCB","uuid":"hs1","client":"c1","updateTime":1,"version":"1","editVersion":"4.1.126","user":{}}|',
+        '{"type":"META","ticket":2,"id":"META"}||{"board":"","parent":"","title":"hs_stub","source":"","zIndex":0}|',
+        '{"type":"CANVAS","ticket":3,"id":"CANVAS"}||{"originX":0,"originY":0,"unit":"mil","gridXSize":5,"gridYSize":5,"snapXSize":5,"snapYSize":5,"gridType":"OUTLETS","multiGridType":"NONE","highlightValue":0.5,"layerBrightness":1}|',
+        '{"type":"POLY","ticket":4,"id":"o1"}||{"partitionId":"","groupId":0,"netName":"","layerId":11,"width":10,"path":[0,0,"L",2000,0,2000,1500,0,1500,0,0],"polyType":"BOARD_OUTLINE","locked":false,"zIndex":-1}|',
+        '{"type":"LINE","ticket":5,"id":"t_dp"}||{"groupId":0,"layerId":2,"locked":false,"zIndex":0,"netName":"USB_DP","startX":200,"startY":500,"endX":1800,"endY":500,"width":8}|',
+        '{"type":"LINE","ticket":6,"id":"t_dm"}||{"groupId":0,"layerId":2,"locked":false,"zIndex":0,"netName":"USB_DM","startX":200,"startY":700,"endX":1800,"endY":700,"width":8}|',
+        '{"type":"PAD","ticket":7,"id":"p_dp_mid"}||{"groupId":0,"layerId":2,"locked":false,"zIndex":0,"netName":"USB_DP","num":"1","centerX":1000,"centerY":500,"padAngle":0,"hole":{"holeType":"NONE","width":0,"height":0},"defaultPad":{"padType":"ELLIPSE","width":50,"height":50},"specialPad":[],"padOffsetX":0,"padOffsetY":0,"relativeAngle":0,"plated":true,"padType":"TEST","topSolderExpansion":2,"bottomSolderExpansion":2,"topPasteExpansion":0,"bottomPasteExpansion":0,"connectMode":null,"spokeSpace":null,"spokeWidth":null,"spokeAngle":null,"padLen":0}|',
+        '{"type":"PAD","ticket":8,"id":"p_dm_stub"}||{"groupId":0,"layerId":2,"locked":false,"zIndex":0,"netName":"USB_DM","num":"1","centerX":1000,"centerY":1000,"padAngle":0,"hole":{"holeType":"NONE","width":0,"height":0},"defaultPad":{"padType":"ELLIPSE","width":50,"height":50},"specialPad":[],"padOffsetX":0,"padOffsetY":0,"relativeAngle":0,"plated":true,"padType":"TEST","topSolderExpansion":2,"bottomSolderExpansion":2,"topPasteExpansion":0,"bottomPasteExpansion":0,"connectMode":null,"spokeSpace":null,"spokeWidth":null,"spokeAngle":null,"padLen":0}|',
+      ].join('\n'),
+      'utf8',
+    );
+    const stubPlan = planFixture({ inputPath: stubPcb, profile: 'ict', side: 'bottom', pogo: 'P75' });
+    const dpProbe = stubPlan.plan.probes.find((p) => p.netName === 'USB_DP');
+    assert.ok(dpProbe, 'Mid-trace USB_DP pad must NOT be falsely rejected by endpoint-only stub calculation');
+    assert.equal(dpProbe.estimatedStubMm, 0);
+    const dmBlocked = stubPlan.plan.infeasible.find((i) => i.netName === 'USB_DM');
+    assert.equal(dmBlocked?.reason, 'STUB_BUDGET_EXCEEDED', 'Off-trace 7.6mm USB_DM stub pad must be rejected');
   } finally {
     fs.rmSync(out, { recursive: true, force: true });
   }

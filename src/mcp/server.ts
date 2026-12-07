@@ -86,9 +86,9 @@ server.registerTool(
 server.registerTool(
   'dft_forge',
   {
-    title: 'Forge 2-Board JLCEDA Pogo Fixture',
+    title: 'Forge 3-Layer Electromechanical JLCEDA Pogo Fixture',
     description:
-      'Synthesize a complete 2-board JLCEDA Pro .eprj3 fixture project (1:1 mirrored pogo carrier PCB with embedded BOM footprints/devices + 0-copper 1.6mm FR4 true-polygon dogbone locating cradle), fixture BOM CSV, Python HIL test harness, and zero-Chrome SVG/HTML microscope viewer, verified via disk round-trip and dual-gate DRC.',
+      'Synthesize a complete 3-layer electromechanical JLCEDA Pro fixture: (1) 1:1 mirrored pogo carrier PCB (.epcb2) with embedded BOM footprints/devices, (2) 0-copper 1.2mm FR4 CNC dogbone locating cradle (.epcb2, leaving 1.6mm DUT 0.4mm proud for positive clamping), and (3) watertight 3D top hold-down press-plate (.dxf/.stl/.scad), plus procurement-split fixture BOM CSV, probe map CSV, Python HIL test harness, and zero-Chrome SVG/HTML microscope viewer, verified via disk round-trip and dual-gate DRC.',
     inputSchema: {
       inputPath: z.string().describe('Absolute path to DUT .eprj3 folder, .eprj3 manifest, or .epcb2 file'),
       outputDir: z.string().describe('Absolute output directory for generated .eprj3 fixture and artifacts'),
@@ -128,6 +128,15 @@ server.registerTool(
         manifestPath: result.emitted.manifestPath,
         carrierPcbPath: result.emitted.carrierPcbPath,
         guidePlatePcbPath: result.emitted.guidePlatePcbPath,
+        pressPlateDxfPath: result.artifacts.pressPlateDxfPath,
+        pressPlateStlPath: result.artifacts.pressPlateStlPath,
+        pressPlateScadPath: result.artifacts.pressPlateScadPath,
+        pressPlateStats: {
+          thicknessMm: result.artifacts.pressPlateStats.thicknessMm,
+          manifold: result.artifacts.pressPlateStats.watertightCheck.manifold,
+          openEdges: result.artifacts.pressPlateStats.watertightCheck.openEdges,
+          stlTriangles: result.artifacts.pressPlateStats.stlTriangles,
+        },
         bomCsvPath: result.artifacts.bomCsvPath,
         probeMapCsvPath: result.artifacts.probeMapCsvPath,
         testScriptPath: result.artifacts.testScriptPath,

@@ -135,9 +135,263 @@ export function mirrorDutToCarrier(
 }
 
 /**
+ * Signed polygon area via shoelace formula (positive for CCW in Y-UP coordinates).
+ */
+export function polygonSignedArea(poly: Point2D[]): number {
+  if (poly.length < 3) return 0;
+  let sum = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i]!;
+    const b = poly[(i + 1) % poly.length]!;
+    sum += a.x * b.y - b.x * a.y;
+  }
+  return sum * 0.5;
+}
+
+/**
+ * Tessellate an EasyEDA Pro circular arc segment from `start` to `end` with signed sweep angle `sweepDeg`
+ * (`+` = CCW in Y-UP, `-` = CW in Y-UP). Returns interpolated points AFTER `start` up to and including `end`.
+ */
+export function tessellateArcPoints(
+  start: Point2D,
+  end: Point2D,
+  sweepDeg: number,
+  minSegments = 8,
+): Point2D[] {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const chord = Math.hypot(dx, dy);
+  if (
+    !Number.isFinite(sweepDeg) ||
+    Math.abs(sweepDeg) < 0.01 ||
+    Math.abs(sweepDeg) >= 359.99 ||
+    chord < 1e-6
+  ) {
+    return [{ x: end.x, y: end.y }];
+  }
+
+  const sweepRad = (sweepDeg * Math.PI) / 180;
+  const halfSweep = sweepRad / 2;
+  const sinHalf = Math.sin(halfSweep);
+  if (Math.abs(sinHalf) < 1e-7) {
+    return [{ x: end.x, y: end.y }];
+  }
+
+  // Center lies along left-hand chord normal (-dy, dx) by k = cot(sweep/2) / 2
+  const k = Math.cos(halfSweep) / (2 * sinHalf);
+  const cx = (start.x + end.x) / 2 - k * dy;
+  const cy = (start.y + end.y) / 2 + k * dx;
+  const radius = Math.hypot(start.x - cx, start.y - cy);
+  if (!Number.isFinite(radius) || radius <= 1e-6) {
+    return [{ x: end.x, y: end.y }];
+  }
+
+  const startAngle = Math.atan2(start.y - cy, start.x - cx);
+  const segments = Math.max(
+    minSegments,
+    Math.min(32, Math.ceil((Math.abs(sweepDeg) / 90) * 10)),
+  );
+  const out: Point2D[] = [];
+  for (let j = 1; j < segments; j++) {
+    const theta = startAngle + (sweepRad * j) / segments;
+    out.push({
+      x: cx + radius * Math.cos(theta),
+      y: cy + radius * Math.sin(theta),
+    });
+  }
+  out.push({ x: end.x, y: end.y });
+  return out;
+}
+
+/**
+ * Tessellate a 3-point circular arc passing from `start` through `refer` to `end`.
+ * Returns interpolated points AFTER `start` up to and including `end`.
+ */
+export function tessellateThreePointArc(
+  start: Point2D,
+  refer: Point2D,
+  end: Point2D,
+  minSegments = 8,
+): Point2D[] {
+  const x1 = start.x;
+  const y1 = start.y;
+  const x2 = refer.x;
+  const y2 = refer.y;
+  const x3 = end.x;
+  const y3 = end.y;
+  const denom = 2 * (x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2));
+  if (Math.abs(denom) < 1e-6) {
+    return [{ x: refer.x, y: refer.y }, { x: end.x, y: end.y }];
+  }
+  const s1 = x1 * x1 + y1 * y1;
+  const s2 = x2 * x2 + y2 * y2;
+  const s3 = x3 * x3 + y3 * y3;
+  const cx = (s1 * (y2 - y3) + s2 * (y3 - y1) + s3 * (y1 - y2)) / denom;
+  const cy = (s1 * (x3 - x2) + s2 * (x1 - x3) + s3 * (x2 - x1)) / denom;
+  const a1 = Math.atan2(y1 - cy, x1 - cx);
+  const a3 = Math.atan2(y3 - cy, x3 - cx);
+  const cross = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1);
+  let sweep = a3 - a1;
+  if (cross > 0) {
+    while (sweep <= 0) sweep += 2 * Math.PI;
+  } else {
+    while (sweep >= 0) sweep -= 2 * Math.PI;
+  }
+  return tessellateArcPoints(start, end, (sweep * 180) / Math.PI, minSegments);
+}
+
+/**
+ * Stitch unordered open polyline/arc segments into closed loops by matching endpoints within `toleranceMil`.
+ * Returns closed loops sorted by largest absolute polygon area first.
+ */
+export function stitchClosedLoops(segments: Point2D[][], toleranceMil = 3.0): Point2D[][] {
+  const closedLoops: Point2D[][] = [];
+  const openSegs: Point2D[][] = [];
+
+  for (const raw of segments) {
+    if (raw.length < 2) continue;
+    const seg: Point2D[] = [raw[0]!];
+    for (let i = 1; i < raw.length; i++) {
+      if (dist2D(seg[seg.length - 1]!, raw[i]!) > 1e-6) {
+        seg.push(raw[i]!);
+      }
+    }
+    if (seg.length < 2) continue;
+    const first = seg[0]!;
+    const last = seg[seg.length - 1]!;
+    if (seg.length >= 3 && dist2D(first, last) <= toleranceMil) {
+      const loop = seg.length > 3 ? seg.slice(0, -1) : seg.slice();
+      if (Math.abs(polygonSignedArea(loop)) > 1.0) {
+        closedLoops.push(loop);
+      }
+    } else if (dist2D(first, last) > 1e-6) {
+      openSegs.push(seg);
+    }
+  }
+
+  const n = openSegs.length;
+  const used = new Array<boolean>(n).fill(false);
+
+  for (let seed = 0; seed < n; seed++) {
+    if (used[seed]) continue;
+    used[seed] = true;
+
+    let chain: Point2D[] = openSegs[seed]!.slice();
+    let junctions: number[] = [0];
+    let segCount = 1;
+
+    const findBestMatch = (pt: Point2D): { idx: number; reverse: boolean; dist: number } | null => {
+      let bestIdx = -1;
+      let bestRev = false;
+      let bestDist = toleranceMil + 1e-9;
+      for (let j = 0; j < n; j++) {
+        if (used[j]) continue;
+        const s = openSegs[j]!;
+        const dStart = dist2D(pt, s[0]!);
+        if (dStart <= toleranceMil && dStart < bestDist) {
+          bestDist = dStart;
+          bestIdx = j;
+          bestRev = false;
+        }
+        const dEnd = dist2D(pt, s[s.length - 1]!);
+        if (dEnd <= toleranceMil && dEnd < bestDist) {
+          bestDist = dEnd;
+          bestIdx = j;
+          bestRev = true;
+        }
+      }
+      return bestIdx >= 0 ? { idx: bestIdx, reverse: bestRev, dist: bestDist } : null;
+    };
+
+    const tryCloseFromTail = (): Point2D[] | null => {
+      if (segCount < 2 || chain.length < 4) return null;
+      const tail = chain[chain.length - 1]!;
+      for (const jIdx of junctions) {
+        if (chain.length - 1 - jIdx < 3) continue;
+        if (dist2D(chain[jIdx]!, tail) <= toleranceMil) {
+          const loop = chain.slice(jIdx, chain.length - 1);
+          if (loop.length >= 3 && Math.abs(polygonSignedArea(loop)) > 1.0) {
+            return loop;
+          }
+        }
+      }
+      return null;
+    };
+
+    const tryCloseFromHead = (): Point2D[] | null => {
+      if (segCount < 2 || chain.length < 4) return null;
+      const head = chain[0]!;
+      const curTail = chain[chain.length - 1]!;
+      if (dist2D(head, curTail) <= toleranceMil) {
+        const loop = chain.slice(0, chain.length - 1);
+        if (loop.length >= 3 && Math.abs(polygonSignedArea(loop)) > 1.0) {
+          return loop;
+        }
+      }
+      for (let k = junctions.length - 1; k >= 1; k--) {
+        const jIdx = junctions[k]!;
+        if (jIdx < 3) continue;
+        if (dist2D(head, chain[jIdx]!) <= toleranceMil) {
+          const loop = chain.slice(0, jIdx);
+          if (loop.length >= 3 && Math.abs(polygonSignedArea(loop)) > 1.0) {
+            return loop;
+          }
+        }
+      }
+      return null;
+    };
+
+    let closedLoop: Point2D[] | null = null;
+    while (true) {
+      const tail = chain[chain.length - 1]!;
+      const matchTail = findBestMatch(tail);
+      if (matchTail) {
+        used[matchTail.idx] = true;
+        const nextSeg = matchTail.reverse
+          ? openSegs[matchTail.idx]!.slice().reverse()
+          : openSegs[matchTail.idx]!;
+        junctions.push(chain.length - 1);
+        for (let k = 1; k < nextSeg.length; k++) {
+          chain.push(nextSeg[k]!);
+        }
+        segCount += 1;
+        closedLoop = tryCloseFromTail();
+        if (closedLoop) break;
+        continue;
+      }
+
+      const head = chain[0]!;
+      const matchHead = findBestMatch(head);
+      if (matchHead) {
+        used[matchHead.idx] = true;
+        const prevSeg = matchHead.reverse
+          ? openSegs[matchHead.idx]!
+          : openSegs[matchHead.idx]!.slice().reverse();
+        const prefixLen = prevSeg.length - 1;
+        chain = [...prevSeg.slice(0, prefixLen), ...chain];
+        junctions = [0, ...junctions.map((j) => j + prefixLen)];
+        segCount += 1;
+        closedLoop = tryCloseFromHead();
+        if (closedLoop) break;
+        continue;
+      }
+
+      break;
+    }
+
+    if (closedLoop) {
+      closedLoops.push(closedLoop);
+    }
+  }
+
+  closedLoops.sort((a, b) => Math.abs(polygonSignedArea(b)) - Math.abs(polygonSignedArea(a)));
+  return closedLoops;
+}
+
+/**
  * Extract polygon vertices from an EasyEDA Pro `TPcbSinglePolygon` (1D array) or `TPcbComplexPolygon` (2D array).
  * Supports `"R"` (rounded rect `[ "R", x, y, w, h, rot?, r? ]`), `"CIRCLE"`, and vertex polylines
- * `[ x0, y0, "L", x1, y1, ..., "ARC"|"CARC", angle, x2, y2, ... ]`.
+ * `[ x0, y0, "L", x1, y1, ..., "ARC"|"CARC", angle, x2, y2, ... ]` with smooth circular arc tessellation.
  */
 export function extractPolygonPoints(path: unknown, scale = 1): Point2D[] {
   if (!Array.isArray(path) || path.length === 0) return [];
@@ -189,17 +443,25 @@ export function extractPolygonPoints(path: unknown, scale = 1): Point2D[] {
   const pts: Point2D[] = [];
   let i = 0;
   let mode: 'L' | 'ARC' | 'CARC' = 'L';
+  let pendingArcAngle: number | null = null;
   while (i < arr.length) {
     const token = arr[i];
     if (typeof token === 'string') {
       const up = token.toUpperCase();
       if (up === 'L' || up === 'M') {
         mode = 'L';
+        pendingArcAngle = null;
         i += 1;
       } else if (up === 'ARC' || up === 'CARC') {
         mode = up as 'ARC' | 'CARC';
-        // Next number after ARC/CARC is sweep angle in degrees, followed by (x, y)
-        i += 2;
+        // EasyEDA Pro CRDT syntax: [..., x1, y1, "ARC"|"CARC", sweepAngleDeg, x2, y2, ...]
+        if (i + 1 < arr.length && typeof arr[i + 1] === 'number' && Number.isFinite(arr[i + 1])) {
+          pendingArcAngle = Number(arr[i + 1]);
+          i += 2;
+        } else {
+          pendingArcAngle = null;
+          i += 1;
+        }
       } else {
         i += 1;
       }
@@ -209,11 +471,21 @@ export function extractPolygonPoints(path: unknown, scale = 1): Point2D[] {
       const px = Number(arr[i]) * scale;
       const py = Number(arr[i + 1]) * scale;
       if (Number.isFinite(px) && Number.isFinite(py)) {
-        pts.push({ x: px, y: py });
+        const nextPt: Point2D = { x: px, y: py };
+        if ((mode === 'ARC' || mode === 'CARC') && pendingArcAngle !== null && pts.length > 0) {
+          const prevPt = pts[pts.length - 1]!;
+          const arcPts = tessellateArcPoints(prevPt, nextPt, pendingArcAngle);
+          for (const ap of arcPts) {
+            pts.push(ap);
+          }
+        } else {
+          pts.push(nextPt);
+        }
       }
       i += 2;
       if (mode === 'ARC' || mode === 'CARC') {
         mode = 'L';
+        pendingArcAngle = null;
       }
     } else {
       i += 1;

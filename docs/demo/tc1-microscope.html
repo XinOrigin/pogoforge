@@ -8,11 +8,37 @@
   :root { color-scheme: dark; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b0f17; color: #e9ecef; display: grid; grid-template-columns: minmax(0, 1fr) 440px; height: 100vh; width: 100vw; overflow: hidden; }
   .stage { display: flex; flex-direction: column; border-right: 1px solid #212a3a; min-width: 0; min-height: 0; height: 100vh; }
-  .toolbar { padding: 10px 16px; background: #111827; border-bottom: 1px solid #212a3a; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; flex-shrink: 0; }
-  .toolbar h1 { font-size: 15px; margin: 0; color: #f8f9fa; }
-  .toolbar label { font-size: 12px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; background: #1e293b; padding: 4px 10px; border-radius: 6px; }
-  .canvas-wrap { flex: 1; min-height: 0; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 14px; overflow: hidden; }
-  svg { width: 100%; height: 100%; max-width: 100%; max-height: 100%; display: block; background: #0d1320; border: 1px solid #1f2937; border-radius: 8px; }
+  .toolbar { padding: 8px 14px; background: #111827; border-bottom: 1px solid #212a3a; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex-shrink: 0; }
+  .toolbar h1 { font-size: 14px; margin: 0 4px 0 0; color: #f8f9fa; }
+  .toolbar label { font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; background: #1e293b; padding: 4px 8px; border-radius: 6px; border: 1px solid #283548; user-select: none; }
+  .toolbar label:hover { border-color: #475569; }
+  .zoom-controls { display: inline-flex; align-items: center; gap: 4px; background: #0f172a; border: 1px solid #283548; border-radius: 7px; padding: 2px 4px; margin-left: auto; }
+  .zbtn { appearance: none; border: 1px solid #334155; background: #1e293b; color: #f1f5f9; font-size: 12px; font-weight: 700; line-height: 1; padding: 5px 8px; border-radius: 5px; cursor: pointer; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .zbtn:hover { background: #334155; border-color: #64748b; }
+  .zbtn:active { background: #0f172a; }
+  .zbtn.zreset { font-family: inherit; font-weight: 600; font-size: 11.5px; padding: 5px 9px; }
+  .zreadout { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: #38bdf8; min-width: 44px; text-align: center; font-weight: 700; }
+  .canvas-wrap { position: relative; flex: 1; min-height: 0; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 12px; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  svg { width: 100%; height: 100%; max-width: 100%; max-height: 100%; display: block; background: #0d1320; border: 1px solid #1f2937; border-radius: 8px; cursor: grab; touch-action: none; }
+  .canvas-wrap.panning svg { cursor: grabbing; }
+  svg.hide-labels .svg-label, svg.hide-labels .probe-label { display: none !important; }
+  .probe-label.dense-hidden { display: none; }
+  .probe.selected .probe-label.dense-hidden { display: inline; }
+  .clickable { cursor: pointer; }
+  .hl-ring { opacity: 0; pointer-events: none; transition: opacity 0.12s ease; }
+  .probe.selected .hl-ring, .header-pin.selected .hl-ring { opacity: 1; }
+  .trace-seg { transition: opacity 0.12s ease; }
+  svg.has-selection .trace-seg { opacity: 0.2; }
+  svg.has-selection .trace-seg.selected { opacity: 1; stroke: #38bdf8; filter: drop-shadow(0 0 6px #38bdf8); }
+  svg.has-selection .probe:not(.selected), svg.has-selection .header-pin:not(.selected) { opacity: 0.38; }
+  .inspector-badge { position: absolute; left: 22px; bottom: 22px; z-index: 20; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: calc(100% - 44px); padding: 8px 12px; border-radius: 8px; background: rgba(15, 23, 42, 0.94); border: 1px solid #38bdf8; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48); font-size: 12px; color: #e2e8f0; backdrop-filter: blur(4px); }
+  .inspector-badge[hidden] { display: none; }
+  .ins-pill { background: #0284c7; color: #f8fafc; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 7px; border-radius: 5px; }
+  .ins-net { color: #fde047; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; }
+  .ins-sep { color: #475569; }
+  .ins-close { appearance: none; border: none; background: transparent; color: #94a3b8; font-size: 16px; line-height: 1; padding: 0 2px 0 6px; cursor: pointer; }
+  .ins-close:hover { color: #f8fafc; }
+  .canvas-hint { position: absolute; right: 22px; bottom: 20px; z-index: 10; font-size: 11px; color: #64748b; background: rgba(13, 19, 32, 0.78); padding: 3px 8px; border-radius: 5px; pointer-events: none; }
   .sidebar { padding: 14px; overflow-y: auto; overflow-x: hidden; background: #0f1623; font-size: 12px; min-height: 0; height: 100vh; }
   .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
   .card { background: #172133; border: 1px solid #26344d; border-radius: 8px; padding: 8px 10px; }
@@ -24,6 +50,9 @@
   table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 8px; font-size: 11.5px; }
   th, td { text-align: left; padding: 5px 4px; border-bottom: 1px solid #1f2a3d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   th { color: #94a3b8; font-weight: 600; position: sticky; top: 0; background: #0f1623; }
+  tr.probe-row { cursor: pointer; }
+  tr.probe-row:hover { background: rgba(56, 189, 248, 0.1); }
+  tr.probe-row.selected { background: rgba(56, 189, 248, 0.22); }
   .net-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   .coord-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #cbd5e1; }
 </style>
@@ -32,156 +61,209 @@
   <div class="stage">
     <div class="toolbar">
       <h1>PogoForge · RA6E2 (BRINGUP / P75)</h1>
-      <label><input type="checkbox" checked onchange="toggle('layer-carrier', this.checked)"/> Carrier PCB (2L)</label>
-      <label><input type="checkbox" checked onchange="toggle('layer-guide', this.checked)"/> FR4 Locating Plate</label>
-      <label><input type="checkbox" checked onchange="toggle('layer-dut', this.checked)"/> DUT Outline &amp; MLCC Keepouts</label>
-      <label><input type="checkbox" checked onchange="toggle('layer-mech', this.checked)"/> Force Centroid &amp; Support Posts</label>
+      <label><input type="checkbox" checked onchange="toggle('layer-carrier', this.checked)"/> Carrier (2L)</label>
+      <label><input type="checkbox" checked onchange="toggle('layer-guide', this.checked)"/> Guide Plate</label>
+      <label><input type="checkbox" checked onchange="toggle('layer-mlcc', this.checked)"/> MLCC Keepouts</label>
+      <label><input type="checkbox" checked onchange="toggle('layer-supports', this.checked)"/> Support Posts</label>
+      <label><input type="checkbox" checked onchange="toggle('layer-traces', this.checked)"/> Traces</label>
+      <label><input type="checkbox" checked onchange="toggleLabels(this.checked)"/> Labels</label>
+      <div class="zoom-controls" aria-label="Zoom Controls">
+        <button type="button" class="zbtn" id="btn-zoom-out" title="Zoom Out (-)">−</button>
+        <span class="zreadout" id="zoom-readout">100%</span>
+        <button type="button" class="zbtn" id="btn-zoom-in" title="Zoom In (+)">+</button>
+        <button type="button" class="zbtn zreset" id="btn-zoom-reset" title="Reset 1:1">Reset 1:1</button>
+      </div>
     </div>
-    <div class="canvas-wrap">
-      <svg viewBox="-160 -160 3207.402 2164.882" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+    <div class="canvas-wrap" id="canvas-wrap">
+      <svg id="microscope-svg" viewBox="-160 -160 3207.402 2164.882" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
         <g id="layer-carrier">
           <rect x="0" y="0" width="2887.402" height="1844.882" fill="#111b2e" stroke="#e599f7" stroke-width="10"/>
-          <line x1="1082.401" y1="821.541" x2="1243.701" y2="1667.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>3V3 (L1)</title></line>
-<line x1="2288.701" y1="972.441" x2="1743.701" y2="1667.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>SWDIO (L1)</title></line>
-<line x1="2288.701" y1="872.441" x2="2358.701" y2="872.441" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>SWCLK (L1)</title></line>
-<line x1="2358.701" y1="872.441" x2="2358.701" y2="1667.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>SWCLK (L1)</title></line>
-<line x1="2358.701" y1="1667.717" x2="1843.701" y2="1667.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>SWCLK (L1)</title></line>
-<line x1="1388.701" y1="622.441" x2="1443.701" y2="1667.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>P814_USB_DP (L1)</title></line>
-<line x1="1488.701" y1="622.441" x2="1543.701" y2="1667.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>P815_USB_DM (L1)</title></line>
-<line x1="1588.701" y1="622.441" x2="1143.701" y2="1667.717" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>USB_VBUS (L2)</title></line>
-<line x1="2188.701" y1="1222.441" x2="2192.126" y2="1240.158" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L2)</title></line>
-<line x1="2192.126" y1="1240.158" x2="2192.126" y2="1277.953" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L2)</title></line>
-<line x1="2192.126" y1="1277.953" x2="2091.339" y2="1378.74" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L2)</title></line>
-<line x1="2091.339" y1="1378.74" x2="2091.339" y2="1391.339" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L2)</title></line>
-<line x1="2091.339" y1="1391.339" x2="1952.756" y2="1529.921" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L2)</title></line>
-<line x1="1952.756" y1="1529.921" x2="1952.756" y2="1630.709" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L2)</title></line>
-<line x1="1952.756" y1="1630.709" x2="1864.567" y2="1718.898" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L2)</title></line>
-<line x1="1864.567" y1="1718.898" x2="1801.575" y2="1718.898" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L2)</title></line>
-<line x1="1801.575" y1="1718.898" x2="1096.063" y2="1718.898" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L1)</title></line>
-<line x1="1096.063" y1="1718.898" x2="1043.701" y2="1667.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L1)</title></line>
-<line x1="488.701" y1="622.441" x2="1222.047" y2="1353.543" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>GND (L2)</title></line>
-<line x1="1222.047" y1="1353.543" x2="1222.047" y2="1429.134" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>GND (L1)</title></line>
-<line x1="1222.047" y1="1429.134" x2="1234.646" y2="1441.732" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>GND (L1)</title></line>
-<line x1="1234.646" y1="1441.732" x2="1234.646" y2="1504.725" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>GND (L1)</title></line>
-<line x1="1234.646" y1="1504.725" x2="1247.244" y2="1517.323" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>GND (L1)</title></line>
-<line x1="1247.244" y1="1517.323" x2="1247.244" y2="1567.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>GND (L1)</title></line>
-<line x1="1247.244" y1="1567.717" x2="1343.701" y2="1667.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>GND (L1)</title></line>
-<line x1="788.701" y1="622.441" x2="793.701" y2="635.433" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L2)</title></line>
-<line x1="793.701" y1="635.433" x2="793.701" y2="673.228" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L2)</title></line>
-<line x1="793.701" y1="673.228" x2="894.488" y2="774.016" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L2)</title></line>
-<line x1="894.488" y1="774.016" x2="894.488" y2="786.614" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L2)</title></line>
-<line x1="894.488" y1="786.614" x2="1033.071" y2="925.197" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L2)</title></line>
-<line x1="1033.071" y1="925.197" x2="1033.071" y2="1063.78" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L2)</title></line>
-<line x1="1033.071" y1="1063.78" x2="1196.85" y2="1227.559" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L2)</title></line>
-<line x1="1196.85" y1="1227.559" x2="1322.835" y2="1353.543" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L1)</title></line>
-<line x1="1322.835" y1="1353.543" x2="1643.701" y2="1667.717" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L2)</title></line>
-          <g><circle cx="1801.575" cy="1718.898" r="11.811" fill="#e9ecef" stroke="#212529" stroke-width="2"/><circle cx="1801.575" cy="1718.898" r="5.906" fill="#0b0f17"/></g>
-<g><circle cx="1222.047" cy="1353.543" r="11.811" fill="#e9ecef" stroke="#212529" stroke-width="2"/><circle cx="1222.047" cy="1353.543" r="5.906" fill="#0b0f17"/></g>
-<g><circle cx="1196.85" cy="1227.559" r="11.811" fill="#e9ecef" stroke="#212529" stroke-width="2"/><circle cx="1196.85" cy="1227.559" r="5.906" fill="#0b0f17"/></g>
-<g><circle cx="1322.835" cy="1353.543" r="11.811" fill="#e9ecef" stroke="#212529" stroke-width="2"/><circle cx="1322.835" cy="1353.543" r="5.906" fill="#0b0f17"/></g>
-          <g>
+          <g id="layer-traces">
+            <line class="trace-seg" data-net="3V3" x1="1082.401" y1="821.541" x2="1243.701" y2="1667.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>3V3 (L1)</title></line>
+<line class="trace-seg" data-net="SWDIO" x1="2288.701" y1="972.441" x2="1743.701" y2="1667.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>SWDIO (L1)</title></line>
+<line class="trace-seg" data-net="SWCLK" x1="2288.701" y1="872.441" x2="2358.701" y2="872.441" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>SWCLK (L1)</title></line>
+<line class="trace-seg" data-net="SWCLK" x1="2358.701" y1="872.441" x2="2358.701" y2="1667.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>SWCLK (L1)</title></line>
+<line class="trace-seg" data-net="SWCLK" x1="2358.701" y1="1667.717" x2="1843.701" y2="1667.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>SWCLK (L1)</title></line>
+<line class="trace-seg" data-net="P814_USB_DP" x1="1388.701" y1="622.441" x2="1443.701" y2="1667.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>P814_USB_DP (L1)</title></line>
+<line class="trace-seg" data-net="P815_USB_DM" x1="1488.701" y1="622.441" x2="1543.701" y2="1667.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>P815_USB_DM (L1)</title></line>
+<line class="trace-seg" data-net="USB_VBUS" x1="1588.701" y1="622.441" x2="1143.701" y2="1667.717" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>USB_VBUS (L2)</title></line>
+<line class="trace-seg" data-net="+5V" x1="2188.701" y1="1222.441" x2="2192.126" y2="1240.158" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L2)</title></line>
+<line class="trace-seg" data-net="+5V" x1="2192.126" y1="1240.158" x2="2192.126" y2="1277.953" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L2)</title></line>
+<line class="trace-seg" data-net="+5V" x1="2192.126" y1="1277.953" x2="2091.339" y2="1378.74" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L2)</title></line>
+<line class="trace-seg" data-net="+5V" x1="2091.339" y1="1378.74" x2="2091.339" y2="1391.339" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L2)</title></line>
+<line class="trace-seg" data-net="+5V" x1="2091.339" y1="1391.339" x2="1952.756" y2="1529.921" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L2)</title></line>
+<line class="trace-seg" data-net="+5V" x1="1952.756" y1="1529.921" x2="1952.756" y2="1630.709" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L2)</title></line>
+<line class="trace-seg" data-net="+5V" x1="1952.756" y1="1630.709" x2="1864.567" y2="1718.898" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L2)</title></line>
+<line class="trace-seg" data-net="+5V" x1="1864.567" y1="1718.898" x2="1801.575" y2="1718.898" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L2)</title></line>
+<line class="trace-seg" data-net="+5V" x1="1801.575" y1="1718.898" x2="1096.063" y2="1718.898" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L1)</title></line>
+<line class="trace-seg" data-net="+5V" x1="1096.063" y1="1718.898" x2="1043.701" y2="1667.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>+5V (L1)</title></line>
+<line class="trace-seg" data-net="GND" x1="488.701" y1="622.441" x2="1222.047" y2="1353.543" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>GND (L2)</title></line>
+<line class="trace-seg" data-net="GND" x1="1222.047" y1="1353.543" x2="1222.047" y2="1429.134" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>GND (L1)</title></line>
+<line class="trace-seg" data-net="GND" x1="1222.047" y1="1429.134" x2="1234.646" y2="1441.732" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>GND (L1)</title></line>
+<line class="trace-seg" data-net="GND" x1="1234.646" y1="1441.732" x2="1234.646" y2="1504.725" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>GND (L1)</title></line>
+<line class="trace-seg" data-net="GND" x1="1234.646" y1="1504.725" x2="1247.244" y2="1517.323" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>GND (L1)</title></line>
+<line class="trace-seg" data-net="GND" x1="1247.244" y1="1517.323" x2="1247.244" y2="1567.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>GND (L1)</title></line>
+<line class="trace-seg" data-net="GND" x1="1247.244" y1="1567.717" x2="1343.701" y2="1667.717" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>GND (L1)</title></line>
+<line class="trace-seg" data-net="NRST" x1="788.701" y1="622.441" x2="793.701" y2="635.433" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L2)</title></line>
+<line class="trace-seg" data-net="NRST" x1="793.701" y1="635.433" x2="793.701" y2="673.228" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L2)</title></line>
+<line class="trace-seg" data-net="NRST" x1="793.701" y1="673.228" x2="894.488" y2="774.016" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L2)</title></line>
+<line class="trace-seg" data-net="NRST" x1="894.488" y1="774.016" x2="894.488" y2="786.614" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L2)</title></line>
+<line class="trace-seg" data-net="NRST" x1="894.488" y1="786.614" x2="1033.071" y2="925.197" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L2)</title></line>
+<line class="trace-seg" data-net="NRST" x1="1033.071" y1="925.197" x2="1033.071" y2="1063.78" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L2)</title></line>
+<line class="trace-seg" data-net="NRST" x1="1033.071" y1="1063.78" x2="1196.85" y2="1227.559" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L2)</title></line>
+<line class="trace-seg" data-net="NRST" x1="1196.85" y1="1227.559" x2="1322.835" y2="1353.543" stroke="#ff5555" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L1)</title></line>
+<line class="trace-seg" data-net="NRST" x1="1322.835" y1="1353.543" x2="1643.701" y2="1667.717" stroke="#4dabf7" stroke-width="7.874" stroke-linecap="round" opacity="0.9"><title>NRST (L2)</title></line>
+            <g class="via-item" data-net="+5V"><circle cx="1801.575" cy="1718.898" r="11.811" fill="#e9ecef" stroke="#212529" stroke-width="2"/><circle cx="1801.575" cy="1718.898" r="5.906" fill="#0b0f17"/></g>
+<g class="via-item" data-net="GND"><circle cx="1222.047" cy="1353.543" r="11.811" fill="#e9ecef" stroke="#212529" stroke-width="2"/><circle cx="1222.047" cy="1353.543" r="5.906" fill="#0b0f17"/></g>
+<g class="via-item" data-net="NRST"><circle cx="1196.85" cy="1227.559" r="11.811" fill="#e9ecef" stroke="#212529" stroke-width="2"/><circle cx="1196.85" cy="1227.559" r="5.906" fill="#0b0f17"/></g>
+<g class="via-item" data-net="NRST"><circle cx="1322.835" cy="1353.543" r="11.811" fill="#e9ecef" stroke="#212529" stroke-width="2"/><circle cx="1322.835" cy="1353.543" r="5.906" fill="#0b0f17"/></g>
+          </g>
+          <g id="layer-headers">
+            <text class="svg-label header-label" x="1043.701" y="1621.717" text-anchor="middle" font-size="30" font-weight="700" fill="#8ce99a" font-family="monospace">J1</text>
+<g class="header-pin clickable" data-ref="TP9" data-pin="J1.1" data-net="+5V" data-x="55.59" data-y="15.81" data-header="J1.1" data-side="bottom">
+            <circle class="hl-ring" cx="1043.701" cy="1667.717" r="50" fill="none" stroke="#38bdf8" stroke-width="9"/>
+            <circle class="hit-area" cx="1043.701" cy="1667.717" r="46" fill="transparent"/>
             <rect x="1011.701" y="1635.717" width="64" height="64" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
             <circle cx="1043.701" cy="1667.717" r="19" fill="#0b0f17"/>
             <title>J1.1 -> TP9 (+5V)</title>
           </g>
-<g>
+<g class="header-pin clickable" data-ref="TP5" data-pin="J1.2" data-net="USB_VBUS" data-x="40.35" data-y="31.05" data-header="J1.2" data-side="bottom">
+            <circle class="hl-ring" cx="1143.701" cy="1667.717" r="50" fill="none" stroke="#38bdf8" stroke-width="9"/>
+            <circle class="hit-area" cx="1143.701" cy="1667.717" r="46" fill="transparent"/>
             <circle cx="1143.701" cy="1667.717" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
             <circle cx="1143.701" cy="1667.717" r="19" fill="#0b0f17"/>
             <title>J1.2 -> TP5 (USB_VBUS)</title>
           </g>
-<g>
+<g class="header-pin clickable" data-ref="TP6" data-pin="J1.3" data-net="3V3" data-x="27.49" data-y="25.99" data-header="J1.3" data-side="bottom">
+            <circle class="hl-ring" cx="1243.701" cy="1667.717" r="50" fill="none" stroke="#38bdf8" stroke-width="9"/>
+            <circle class="hit-area" cx="1243.701" cy="1667.717" r="46" fill="transparent"/>
             <circle cx="1243.701" cy="1667.717" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
             <circle cx="1243.701" cy="1667.717" r="19" fill="#0b0f17"/>
             <title>J1.3 -> TP6 (3V3)</title>
           </g>
-<g>
+<g class="header-pin clickable" data-ref="TP1" data-pin="J1.4" data-net="GND" data-x="12.41" data-y="31.05" data-header="J1.4" data-side="bottom">
+            <circle class="hl-ring" cx="1343.701" cy="1667.717" r="50" fill="none" stroke="#38bdf8" stroke-width="9"/>
+            <circle class="hit-area" cx="1343.701" cy="1667.717" r="46" fill="transparent"/>
             <circle cx="1343.701" cy="1667.717" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
             <circle cx="1343.701" cy="1667.717" r="19" fill="#0b0f17"/>
             <title>J1.4 -> TP1 (GND)</title>
           </g>
-<g>
+<g class="header-pin clickable" data-ref="TP3" data-pin="J1.5" data-net="P814_USB_DP" data-x="35.27" data-y="31.05" data-header="J1.5" data-side="bottom">
+            <circle class="hl-ring" cx="1443.701" cy="1667.717" r="50" fill="none" stroke="#38bdf8" stroke-width="9"/>
+            <circle class="hit-area" cx="1443.701" cy="1667.717" r="46" fill="transparent"/>
             <circle cx="1443.701" cy="1667.717" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
             <circle cx="1443.701" cy="1667.717" r="19" fill="#0b0f17"/>
             <title>J1.5 -> TP3 (P814_USB_DP)</title>
           </g>
-<g>
+<g class="header-pin clickable" data-ref="TP4" data-pin="J1.6" data-net="P815_USB_DM" data-x="37.81" data-y="31.05" data-header="J1.6" data-side="bottom">
+            <circle class="hl-ring" cx="1543.701" cy="1667.717" r="50" fill="none" stroke="#38bdf8" stroke-width="9"/>
+            <circle class="hit-area" cx="1543.701" cy="1667.717" r="46" fill="transparent"/>
             <circle cx="1543.701" cy="1667.717" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
             <circle cx="1543.701" cy="1667.717" r="19" fill="#0b0f17"/>
             <title>J1.6 -> TP4 (P815_USB_DM)</title>
           </g>
-<g>
+<g class="header-pin clickable" data-ref="TP2" data-pin="J1.7" data-net="NRST" data-x="20.03" data-y="31.05" data-header="J1.7" data-side="bottom">
+            <circle class="hl-ring" cx="1643.701" cy="1667.717" r="50" fill="none" stroke="#38bdf8" stroke-width="9"/>
+            <circle class="hit-area" cx="1643.701" cy="1667.717" r="46" fill="transparent"/>
             <circle cx="1643.701" cy="1667.717" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
             <circle cx="1643.701" cy="1667.717" r="19" fill="#0b0f17"/>
             <title>J1.7 -> TP2 (NRST)</title>
           </g>
-<g>
+<g class="header-pin clickable" data-ref="TP8" data-pin="J1.8" data-net="SWDIO" data-x="58.13" data-y="22.16" data-header="J1.8" data-side="bottom">
+            <circle class="hl-ring" cx="1743.701" cy="1667.717" r="50" fill="none" stroke="#38bdf8" stroke-width="9"/>
+            <circle class="hit-area" cx="1743.701" cy="1667.717" r="46" fill="transparent"/>
             <circle cx="1743.701" cy="1667.717" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
             <circle cx="1743.701" cy="1667.717" r="19" fill="#0b0f17"/>
             <title>J1.8 -> TP8 (SWDIO)</title>
           </g>
-<g>
+<g class="header-pin clickable" data-ref="TP7" data-pin="J1.9" data-net="SWCLK" data-x="58.13" data-y="24.70" data-header="J1.9" data-side="bottom">
+            <circle class="hl-ring" cx="1843.701" cy="1667.717" r="50" fill="none" stroke="#38bdf8" stroke-width="9"/>
+            <circle class="hit-area" cx="1843.701" cy="1667.717" r="46" fill="transparent"/>
             <circle cx="1843.701" cy="1667.717" r="32" fill="#69db7c" stroke="#2b8a3e" stroke-width="3"/>
             <circle cx="1843.701" cy="1667.717" r="19" fill="#0b0f17"/>
             <title>J1.9 -> TP7 (SWCLK)</title>
           </g>
-          <g class="probe" data-ref="TP1" data-net="GND">
+          </g>
+          <g id="layer-probes">
+            <g class="probe clickable" data-ref="TP1" data-net="GND" data-x="12.41" data-y="31.05" data-header="J1.4" data-side="bottom">
+        <circle class="hl-ring" cx="488.701" cy="622.441" r="53.859" fill="none" stroke="#38bdf8" stroke-width="10"/>
+        <circle class="hit-area" cx="488.701" cy="622.441" r="47.859" fill="transparent"/>
         <circle cx="488.701" cy="622.441" r="33.859" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
         <circle cx="488.701" cy="622.441" r="25.591" fill="#0b0f17"/>
-        <text class="probe-label" x="532.56" y="580.582" text-anchor="start" font-size="34" fill="#ffe066" font-family="monospace">TP1</text>
-        <title>TP1 | GND | Carrier (12.413, 31.05) mm</title>
+        <text class="probe-label svg-label" x="532.56" y="580.582" text-anchor="start" font-size="34" fill="#ffe066" font-family="monospace">TP1</text>
+        <title>TP1 | GND | Carrier (12.41, 31.05) mm | Header J1.4 | bottom</title>
       </g>
-<g class="probe" data-ref="TP2" data-net="NRST">
+<g class="probe clickable" data-ref="TP2" data-net="NRST" data-x="20.03" data-y="31.05" data-header="J1.7" data-side="bottom">
+        <circle class="hl-ring" cx="788.701" cy="622.441" r="53.859" fill="none" stroke="#38bdf8" stroke-width="10"/>
+        <circle class="hit-area" cx="788.701" cy="622.441" r="47.859" fill="transparent"/>
         <circle cx="788.701" cy="622.441" r="33.859" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
         <circle cx="788.701" cy="622.441" r="25.591" fill="#0b0f17"/>
-        <text class="probe-label" x="744.842" y="580.582" text-anchor="end" font-size="34" fill="#ffe066" font-family="monospace">TP2</text>
-        <title>TP2 | NRST | Carrier (20.033, 31.05) mm</title>
+        <text class="probe-label svg-label" x="744.842" y="580.582" text-anchor="end" font-size="34" fill="#ffe066" font-family="monospace">TP2</text>
+        <title>TP2 | NRST | Carrier (20.03, 31.05) mm | Header J1.7 | bottom</title>
       </g>
-<g class="probe" data-ref="TP3" data-net="P814_USB_DP">
+<g class="probe clickable" data-ref="TP3" data-net="P814_USB_DP" data-x="35.27" data-y="31.05" data-header="J1.5" data-side="bottom">
+        <circle class="hl-ring" cx="1388.701" cy="622.441" r="53.859" fill="none" stroke="#38bdf8" stroke-width="10"/>
+        <circle class="hit-area" cx="1388.701" cy="622.441" r="47.859" fill="transparent"/>
         <circle cx="1388.701" cy="622.441" r="33.859" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
         <circle cx="1388.701" cy="622.441" r="25.591" fill="#0b0f17"/>
-        <text class="probe-label" x="1432.56" y="690.3" text-anchor="start" font-size="34" fill="#ffe066" font-family="monospace">TP3</text>
-        <title>TP3 | P814_USB_DP | Carrier (35.273, 31.05) mm</title>
+        <text class="probe-label svg-label" x="1432.56" y="690.3" text-anchor="start" font-size="34" fill="#ffe066" font-family="monospace">TP3</text>
+        <title>TP3 | P814_USB_DP | Carrier (35.27, 31.05) mm | Header J1.5 | bottom</title>
       </g>
-<g class="probe" data-ref="TP4" data-net="P815_USB_DM">
+<g class="probe clickable" data-ref="TP4" data-net="P815_USB_DM" data-x="37.81" data-y="31.05" data-header="J1.6" data-side="bottom">
+        <circle class="hl-ring" cx="1488.701" cy="622.441" r="53.859" fill="none" stroke="#38bdf8" stroke-width="10"/>
+        <circle class="hit-area" cx="1488.701" cy="622.441" r="47.859" fill="transparent"/>
         <circle cx="1488.701" cy="622.441" r="33.859" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
         <circle cx="1488.701" cy="622.441" r="25.591" fill="#0b0f17"/>
-        <text class="probe-label" x="1444.842" y="690.3" text-anchor="end" font-size="34" fill="#ffe066" font-family="monospace">TP4</text>
-        <title>TP4 | P815_USB_DM | Carrier (37.813, 31.05) mm</title>
+        <text class="probe-label svg-label" x="1444.842" y="690.3" text-anchor="end" font-size="34" fill="#ffe066" font-family="monospace">TP4</text>
+        <title>TP4 | P815_USB_DM | Carrier (37.81, 31.05) mm | Header J1.6 | bottom</title>
       </g>
-<g class="probe" data-ref="TP5" data-net="USB_VBUS">
+<g class="probe clickable" data-ref="TP5" data-net="USB_VBUS" data-x="40.35" data-y="31.05" data-header="J1.2" data-side="bottom">
+        <circle class="hl-ring" cx="1588.701" cy="622.441" r="53.859" fill="none" stroke="#38bdf8" stroke-width="10"/>
+        <circle class="hit-area" cx="1588.701" cy="622.441" r="47.859" fill="transparent"/>
         <circle cx="1588.701" cy="622.441" r="33.859" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
         <circle cx="1588.701" cy="622.441" r="25.591" fill="#0b0f17"/>
-        <text class="probe-label" x="1632.56" y="580.582" text-anchor="start" font-size="34" fill="#ffe066" font-family="monospace">TP5</text>
-        <title>TP5 | USB_VBUS | Carrier (40.353, 31.05) mm</title>
+        <text class="probe-label svg-label" x="1632.56" y="580.582" text-anchor="start" font-size="34" fill="#ffe066" font-family="monospace">TP5</text>
+        <title>TP5 | USB_VBUS | Carrier (40.35, 31.05) mm | Header J1.2 | bottom</title>
       </g>
-<g class="probe" data-ref="TP6" data-net="3V3">
+<g class="probe clickable" data-ref="TP6" data-net="3V3" data-x="27.49" data-y="25.99" data-header="J1.3" data-side="bottom">
+        <circle class="hl-ring" cx="1082.401" cy="821.541" r="53.859" fill="none" stroke="#38bdf8" stroke-width="10"/>
+        <circle class="hit-area" cx="1082.401" cy="821.541" r="47.859" fill="transparent"/>
         <circle cx="1082.401" cy="821.541" r="33.859" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
         <circle cx="1082.401" cy="821.541" r="25.591" fill="#0b0f17"/>
-        <text class="probe-label" x="1038.542" y="779.682" text-anchor="end" font-size="34" fill="#ffe066" font-family="monospace">TP6</text>
-        <title>TP6 | 3V3 | Carrier (27.493, 25.993) mm</title>
+        <text class="probe-label svg-label" x="1038.542" y="779.682" text-anchor="end" font-size="34" fill="#ffe066" font-family="monospace">TP6</text>
+        <title>TP6 | 3V3 | Carrier (27.49, 25.99) mm | Header J1.3 | bottom</title>
       </g>
-<g class="probe" data-ref="TP7" data-net="SWCLK">
+<g class="probe clickable" data-ref="TP7" data-net="SWCLK" data-x="58.13" data-y="24.70" data-header="J1.9" data-side="bottom">
+        <circle class="hl-ring" cx="2288.701" cy="872.441" r="53.859" fill="none" stroke="#38bdf8" stroke-width="10"/>
+        <circle class="hit-area" cx="2288.701" cy="872.441" r="47.859" fill="transparent"/>
         <circle cx="2288.701" cy="872.441" r="33.859" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
         <circle cx="2288.701" cy="872.441" r="25.591" fill="#0b0f17"/>
-        <text class="probe-label" x="2332.56" y="940.3" text-anchor="start" font-size="34" fill="#ffe066" font-family="monospace">TP7</text>
-        <title>TP7 | SWCLK | Carrier (58.133, 24.7) mm</title>
+        <text class="probe-label svg-label" x="2332.56" y="940.3" text-anchor="start" font-size="34" fill="#ffe066" font-family="monospace">TP7</text>
+        <title>TP7 | SWCLK | Carrier (58.13, 24.70) mm | Header J1.9 | bottom</title>
       </g>
-<g class="probe" data-ref="TP8" data-net="SWDIO">
+<g class="probe clickable" data-ref="TP8" data-net="SWDIO" data-x="58.13" data-y="22.16" data-header="J1.8" data-side="bottom">
+        <circle class="hl-ring" cx="2288.701" cy="972.441" r="53.859" fill="none" stroke="#38bdf8" stroke-width="10"/>
+        <circle class="hit-area" cx="2288.701" cy="972.441" r="47.859" fill="transparent"/>
         <circle cx="2288.701" cy="972.441" r="33.859" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
         <circle cx="2288.701" cy="972.441" r="25.591" fill="#0b0f17"/>
-        <text class="probe-label" x="2244.842" y="1040.3" text-anchor="end" font-size="34" fill="#ffe066" font-family="monospace">TP8</text>
-        <title>TP8 | SWDIO | Carrier (58.133, 22.16) mm</title>
+        <text class="probe-label svg-label" x="2244.842" y="1040.3" text-anchor="end" font-size="34" fill="#ffe066" font-family="monospace">TP8</text>
+        <title>TP8 | SWDIO | Carrier (58.13, 22.16) mm | Header J1.8 | bottom</title>
       </g>
-<g class="probe" data-ref="TP9" data-net="+5V">
+<g class="probe clickable" data-ref="TP9" data-net="+5V" data-x="55.59" data-y="15.81" data-header="J1.1" data-side="bottom">
+        <circle class="hl-ring" cx="2188.701" cy="1222.441" r="53.859" fill="none" stroke="#38bdf8" stroke-width="10"/>
+        <circle class="hit-area" cx="2188.701" cy="1222.441" r="47.859" fill="transparent"/>
         <circle cx="2188.701" cy="1222.441" r="33.859" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
         <circle cx="2188.701" cy="1222.441" r="25.591" fill="#0b0f17"/>
-        <text class="probe-label" x="2232.56" y="1180.582" text-anchor="start" font-size="34" fill="#ffe066" font-family="monospace">TP9</text>
-        <title>TP9 | +5V | Carrier (55.593, 15.81) mm</title>
+        <text class="probe-label svg-label" x="2232.56" y="1180.582" text-anchor="start" font-size="34" fill="#ffe066" font-family="monospace">TP9</text>
+        <title>TP9 | +5V | Carrier (55.59, 15.81) mm | Header J1.1 | bottom</title>
       </g>
-          <g><circle cx="177.165" cy="1667.717" r="108.268" fill="none" stroke="#adb5bd" stroke-width="5" stroke-dasharray="14 8"/><circle cx="177.165" cy="1667.717" r="62.992" fill="#0b0f17" stroke="#f8f9fa" stroke-width="4"/><text x="252.165" y="1679.717" font-size="34" fill="#ced4da" font-family="monospace">MH1</text></g>
-<g><circle cx="2710.236" cy="1667.717" r="108.268" fill="none" stroke="#adb5bd" stroke-width="5" stroke-dasharray="14 8"/><circle cx="2710.236" cy="1667.717" r="62.992" fill="#0b0f17" stroke="#f8f9fa" stroke-width="4"/><text x="2785.236" y="1679.717" font-size="34" fill="#ced4da" font-family="monospace">MH2</text></g>
-<g><circle cx="2710.236" cy="177.165" r="108.268" fill="none" stroke="#adb5bd" stroke-width="5" stroke-dasharray="14 8"/><circle cx="2710.236" cy="177.165" r="62.992" fill="#0b0f17" stroke="#f8f9fa" stroke-width="4"/><text x="2785.236" y="189.165" font-size="34" fill="#ced4da" font-family="monospace">MH3</text></g>
-<g><circle cx="177.165" cy="177.165" r="108.268" fill="none" stroke="#adb5bd" stroke-width="5" stroke-dasharray="14 8"/><circle cx="177.165" cy="177.165" r="62.992" fill="#0b0f17" stroke="#f8f9fa" stroke-width="4"/><text x="252.165" y="189.165" font-size="34" fill="#ced4da" font-family="monospace">MH4</text></g>
+          </g>
+          <g id="layer-m3">
+            <g><circle cx="177.165" cy="1667.717" r="108.268" fill="none" stroke="#adb5bd" stroke-width="5" stroke-dasharray="14 8"/><circle cx="177.165" cy="1667.717" r="62.992" fill="#0b0f17" stroke="#f8f9fa" stroke-width="4"/><text class="svg-label" x="252.165" y="1679.717" font-size="34" fill="#ced4da" font-family="monospace">MH1</text></g>
+<g><circle cx="2710.236" cy="1667.717" r="108.268" fill="none" stroke="#adb5bd" stroke-width="5" stroke-dasharray="14 8"/><circle cx="2710.236" cy="1667.717" r="62.992" fill="#0b0f17" stroke="#f8f9fa" stroke-width="4"/><text class="svg-label" x="2785.236" y="1679.717" font-size="34" fill="#ced4da" font-family="monospace">MH2</text></g>
+<g><circle cx="2710.236" cy="177.165" r="108.268" fill="none" stroke="#adb5bd" stroke-width="5" stroke-dasharray="14 8"/><circle cx="2710.236" cy="177.165" r="62.992" fill="#0b0f17" stroke="#f8f9fa" stroke-width="4"/><text class="svg-label" x="2785.236" y="189.165" font-size="34" fill="#ced4da" font-family="monospace">MH3</text></g>
+<g><circle cx="177.165" cy="177.165" r="108.268" fill="none" stroke="#adb5bd" stroke-width="5" stroke-dasharray="14 8"/><circle cx="177.165" cy="177.165" r="62.992" fill="#0b0f17" stroke="#f8f9fa" stroke-width="4"/><text class="svg-label" x="252.165" y="189.165" font-size="34" fill="#ced4da" font-family="monospace">MH4</text></g>
+          </g>
         </g>
         <g id="layer-guide">
           
@@ -191,10 +273,14 @@
         </g>
         <g id="layer-dut">
           <polygon points="393.701,472.441 2493.701,472.441 2493.701,1372.441 393.701,1372.441" fill="none" stroke="#38d9a9" stroke-width="8" stroke-dasharray="20 10"/>
-          
+          <g id="layer-mlcc">
+            
+          </g>
         </g>
         <g id="layer-mech">
-          
+          <g id="layer-supports">
+            
+          </g>
           
     <line x1="1443.701" y1="922.441" x2="1510.223" y2="777.897" stroke="#ff922b" stroke-width="10" stroke-dasharray="18 10"/>
     <circle cx="1443.701" cy="922.441" r="26" fill="none" stroke="#ffffff" stroke-width="6"><title>DUT Board Center</title></circle>
@@ -202,6 +288,19 @@
   
         </g>
       </svg>
+      <div id="inspector-badge" class="inspector-badge" hidden role="status" aria-live="polite">
+        <span class="ins-pill" id="ins-ref"></span>
+        <span class="ins-sep">|</span>
+        <code class="ins-net" id="ins-net"></code>
+        <span class="ins-sep">|</span>
+        <span>Carrier (<span id="ins-xy"></span>) mm</span>
+        <span class="ins-sep">|</span>
+        <span>Header <b id="ins-hdr"></b></span>
+        <span class="ins-sep">|</span>
+        <span>Side <b id="ins-side"></b></span>
+        <button type="button" class="ins-close" id="ins-close" title="Clear selection (Esc)">×</button>
+      </div>
+      <div class="canvas-hint">Wheel: Zoom · Drag: Pan · Click TP/Header: Inspect</div>
     </div>
   </div>
   <div class="sidebar">
@@ -222,63 +321,63 @@
     <table>
       <colgroup><col style="width:46px"/><col style="width:142px"/><col style="width:52px"/><col style="width:98px"/><col style="width:72px"/></colgroup>
       <thead><tr><th>Ref</th><th>Net</th><th>Cat</th><th>Carrier (mm)</th><th>Route</th></tr></thead>
-      <tbody><tr>
+      <tbody><tr class="probe-row" data-ref="TP1" data-net="GND">
         <td><b>TP1</b></td>
         <td class="net-cell" title="GND"><code>GND</code></td>
         <td>GND</td>
         <td class="coord-cell">12.4, 31.1</td>
         <td><span class="pill ok">ROUTED</span></td>
       </tr>
-<tr>
+<tr class="probe-row" data-ref="TP2" data-net="NRST">
         <td><b>TP2</b></td>
         <td class="net-cell" title="NRST"><code>NRST</code></td>
         <td>RST</td>
         <td class="coord-cell">20.0, 31.1</td>
         <td><span class="pill ok">ROUTED</span></td>
       </tr>
-<tr>
+<tr class="probe-row" data-ref="TP3" data-net="P814_USB_DP">
         <td><b>TP3</b></td>
         <td class="net-cell" title="P814_USB_DP"><code>P814_USB_DP</code></td>
         <td>USB</td>
         <td class="coord-cell">35.3, 31.1</td>
         <td><span class="pill ok">ROUTED</span></td>
       </tr>
-<tr>
+<tr class="probe-row" data-ref="TP4" data-net="P815_USB_DM">
         <td><b>TP4</b></td>
         <td class="net-cell" title="P815_USB_DM"><code>P815_USB_DM</code></td>
         <td>USB</td>
         <td class="coord-cell">37.8, 31.1</td>
         <td><span class="pill ok">ROUTED</span></td>
       </tr>
-<tr>
+<tr class="probe-row" data-ref="TP5" data-net="USB_VBUS">
         <td><b>TP5</b></td>
         <td class="net-cell" title="USB_VBUS"><code>USB_VBUS</code></td>
         <td>PWR</td>
         <td class="coord-cell">40.4, 31.1</td>
         <td><span class="pill ok">ROUTED</span></td>
       </tr>
-<tr>
+<tr class="probe-row" data-ref="TP6" data-net="3V3">
         <td><b>TP6</b></td>
         <td class="net-cell" title="3V3"><code>3V3</code></td>
         <td>PWR</td>
         <td class="coord-cell">27.5, 26.0</td>
         <td><span class="pill ok">ROUTED</span></td>
       </tr>
-<tr>
+<tr class="probe-row" data-ref="TP7" data-net="SWCLK">
         <td><b>TP7</b></td>
         <td class="net-cell" title="SWCLK"><code>SWCLK</code></td>
         <td>SWD</td>
         <td class="coord-cell">58.1, 24.7</td>
         <td><span class="pill ok">ROUTED</span></td>
       </tr>
-<tr>
+<tr class="probe-row" data-ref="TP8" data-net="SWDIO">
         <td><b>TP8</b></td>
         <td class="net-cell" title="SWDIO"><code>SWDIO</code></td>
         <td>SWD</td>
         <td class="coord-cell">58.1, 22.2</td>
         <td><span class="pill ok">ROUTED</span></td>
       </tr>
-<tr>
+<tr class="probe-row" data-ref="TP9" data-net="+5V">
         <td><b>TP9</b></td>
         <td class="net-cell" title="+5V"><code>+5V</code></td>
         <td>PWR</td>
@@ -292,6 +391,218 @@ function toggle(id, on) {
   const el = document.getElementById(id);
   if (el) el.style.display = on ? '' : 'none';
 }
+function toggleLabels(on) {
+  const svg = document.getElementById('microscope-svg');
+  if (svg) svg.classList.toggle('hide-labels', !on);
+}
+(function () {
+  const svg = document.getElementById('microscope-svg');
+  const wrap = document.getElementById('canvas-wrap');
+  const zoomReadout = document.getElementById('zoom-readout');
+  const btnIn = document.getElementById('btn-zoom-in');
+  const btnOut = document.getElementById('btn-zoom-out');
+  const btnReset = document.getElementById('btn-zoom-reset');
+  const badge = document.getElementById('inspector-badge');
+  const insRef = document.getElementById('ins-ref');
+  const insNet = document.getElementById('ins-net');
+  const insXy = document.getElementById('ins-xy');
+  const insHdr = document.getElementById('ins-hdr');
+  const insSide = document.getElementById('ins-side');
+  const insClose = document.getElementById('ins-close');
+  if (!svg || !wrap) return;
+
+  const BASE_VB = { x: -160, y: -160, w: 3207.402, h: 2164.882 };
+  const MIN_ZOOM = 0.5;
+  const MAX_ZOOM = 8.0;
+  let zoom = 1.0;
+  let vb = { x: BASE_VB.x, y: BASE_VB.y, w: BASE_VB.w, h: BASE_VB.h };
+
+  function clampZoom(z) {
+    return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
+  }
+
+  function applyViewBox() {
+    svg.setAttribute('viewBox', vb.x.toFixed(3) + ' ' + vb.y.toFixed(3) + ' ' + vb.w.toFixed(3) + ' ' + vb.h.toFixed(3));
+    if (zoomReadout) zoomReadout.textContent = Math.round(zoom * 100) + '%';
+  }
+
+  function clientToSvg(clientX, clientY, ctmInvOverride) {
+    const ctm = ctmInvOverride || (svg.getScreenCTM && svg.getScreenCTM() ? svg.getScreenCTM().inverse() : null);
+    if (ctm && svg.createSVGPoint) {
+      const pt = svg.createSVGPoint();
+      pt.x = clientX;
+      pt.y = clientY;
+      const out = pt.matrixTransform(ctm);
+      return { x: out.x, y: out.y };
+    }
+    const rect = svg.getBoundingClientRect();
+    const rx = rect.width > 0 ? (clientX - rect.left) / rect.width : 0.5;
+    const ry = rect.height > 0 ? (clientY - rect.top) / rect.height : 0.5;
+    return { x: vb.x + rx * vb.w, y: vb.y + ry * vb.h };
+  }
+
+  function zoomAt(anchorSvgPt, factor) {
+    const nextZoom = clampZoom(zoom * factor);
+    if (Math.abs(nextZoom - zoom) < 1e-6) return;
+    const nextW = BASE_VB.w / nextZoom;
+    const nextH = BASE_VB.h / nextZoom;
+    const ratioW = nextW / vb.w;
+    const ratioH = nextH / vb.h;
+    vb.x = anchorSvgPt.x - (anchorSvgPt.x - vb.x) * ratioW;
+    vb.y = anchorSvgPt.y - (anchorSvgPt.y - vb.y) * ratioH;
+    vb.w = nextW;
+    vb.h = nextH;
+    zoom = nextZoom;
+    applyViewBox();
+  }
+
+  function zoomCenter(factor) {
+    zoomAt({ x: vb.x + vb.w / 2, y: vb.y + vb.h / 2 }, factor);
+  }
+
+  function resetView() {
+    zoom = 1.0;
+    vb = { x: BASE_VB.x, y: BASE_VB.y, w: BASE_VB.w, h: BASE_VB.h };
+    applyViewBox();
+  }
+
+  svg.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    const clampedDelta = Math.max(-120, Math.min(120, e.deltaY));
+    const factor = Math.exp(-clampedDelta * 0.0025);
+    const anchor = clientToSvg(e.clientX, e.clientY);
+    zoomAt(anchor, factor);
+  }, { passive: false });
+
+  if (btnIn) btnIn.addEventListener('click', function () { zoomCenter(1.25); });
+  if (btnOut) btnOut.addEventListener('click', function () { zoomCenter(1 / 1.25); });
+  if (btnReset) btnReset.addEventListener('click', resetView);
+
+  let isPanning = false;
+  let didDrag = false;
+  let dragStartClient = { x: 0, y: 0 };
+  let dragStartSvg = { x: 0, y: 0 };
+  let dragStartVB = { x: 0, y: 0, w: 0, h: 0 };
+  let dragInvCtm = null;
+
+  svg.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0) return;
+    isPanning = true;
+    didDrag = false;
+    dragStartClient = { x: e.clientX, y: e.clientY };
+    dragStartVB = { x: vb.x, y: vb.y, w: vb.w, h: vb.h };
+    dragInvCtm = svg.getScreenCTM && svg.getScreenCTM() ? svg.getScreenCTM().inverse() : null;
+    dragStartSvg = clientToSvg(e.clientX, e.clientY, dragInvCtm);
+  });
+
+  window.addEventListener('pointermove', function (e) {
+    if (!isPanning) return;
+    const dxPx = e.clientX - dragStartClient.x;
+    const dyPx = e.clientY - dragStartClient.y;
+    if (!didDrag && Math.hypot(dxPx, dyPx) > 4) {
+      didDrag = true;
+      wrap.classList.add('panning');
+    }
+    if (!didDrag) return;
+    const curSvg = clientToSvg(e.clientX, e.clientY, dragInvCtm);
+    vb.x = dragStartVB.x - (curSvg.x - dragStartSvg.x);
+    vb.y = dragStartVB.y - (curSvg.y - dragStartSvg.y);
+    applyViewBox();
+  });
+
+  function stopPan() {
+    if (!isPanning) return;
+    isPanning = false;
+    wrap.classList.remove('panning');
+  }
+  window.addEventListener('pointerup', stopPan);
+  window.addEventListener('pointercancel', stopPan);
+
+  const probeEls = Array.from(svg.querySelectorAll('.probe'));
+  const headerEls = Array.from(svg.querySelectorAll('.header-pin'));
+  const traceEls = Array.from(svg.querySelectorAll('.trace-seg'));
+  const rowEls = Array.from(document.querySelectorAll('tr.probe-row'));
+
+  function clearSelection() {
+    svg.classList.remove('has-selection');
+    probeEls.forEach(function (el) { el.classList.remove('selected'); });
+    headerEls.forEach(function (el) { el.classList.remove('selected'); });
+    traceEls.forEach(function (el) { el.classList.remove('selected'); });
+    rowEls.forEach(function (el) { el.classList.remove('selected'); });
+    if (badge) badge.hidden = true;
+  }
+
+  function selectFeature(ref, pinHint) {
+    clearSelection();
+    const matchedProbe = ref
+      ? probeEls.find(function (el) { return el.dataset.ref === ref; }) || null
+      : null;
+    const matchedHeaders = headerEls.filter(function (el) {
+      return (ref && el.dataset.ref === ref) || (pinHint && el.dataset.pin === pinHint);
+    });
+    const src = matchedProbe || matchedHeaders[0];
+    if (!src) return;
+
+    const netName = src.dataset.net || '';
+    const refLabel = src.dataset.ref || pinHint || 'N/A';
+    const xMm = src.dataset.x || '0.00';
+    const yMm = src.dataset.y || '0.00';
+    const hdrLabel = pinHint || (matchedHeaders.length > 0
+      ? matchedHeaders.map(function (h) { return h.dataset.pin; }).join(', ')
+      : (src.dataset.header || 'N/A'));
+    const sideLabel = src.dataset.side || 'bottom';
+
+    svg.classList.add('has-selection');
+    if (matchedProbe) matchedProbe.classList.add('selected');
+    matchedHeaders.forEach(function (h) { h.classList.add('selected'); });
+    if (netName) {
+      traceEls.forEach(function (t) {
+        if (t.dataset.net === netName) t.classList.add('selected');
+      });
+    }
+    rowEls.forEach(function (r) {
+      if (r.dataset.ref === refLabel) {
+        r.classList.add('selected');
+        if (r.scrollIntoView) r.scrollIntoView({ block: 'nearest' });
+      }
+    });
+
+    if (badge && insRef && insNet && insXy && insHdr && insSide) {
+      insRef.textContent = refLabel;
+      insNet.textContent = netName || '(no net)';
+      insXy.textContent = xMm + ', ' + yMm;
+      insHdr.textContent = hdrLabel;
+      insSide.textContent = sideLabel;
+      badge.hidden = false;
+    }
+  }
+
+  svg.addEventListener('click', function (e) {
+    if (didDrag) {
+      didDrag = false;
+      return;
+    }
+    const target = e.target && e.target.closest ? e.target.closest('.probe, .header-pin') : null;
+    if (!target) {
+      clearSelection();
+      return;
+    }
+    selectFeature(target.dataset.ref || '', target.dataset.pin || '');
+  });
+
+  rowEls.forEach(function (row) {
+    row.addEventListener('click', function () {
+      selectFeature(row.dataset.ref || '', '');
+    });
+  });
+
+  if (insClose) insClose.addEventListener('click', clearSelection);
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') clearSelection();
+  });
+
+  applyViewBox();
+})();
 </script>
 </body>
 </html>

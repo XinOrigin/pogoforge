@@ -1,7 +1,7 @@
 # PogoForge（探针工坊）社区发布文案包（可直接复制发布）
 
 > **用途**：面向立创开源硬件平台（OSHWHUB）、B 站演示视频、V2EX / 电子工程论坛 / 硬件技术群的一站式开源发布文案包。  
-> **口径说明**：所有指标、CI 日志与限制项均严格对齐 [`README.md`](../README.md)、[`ACCEPTANCE.md`](../ACCEPTANCE.md) 及公开实跑记录 [GitHub Actions Run #47797035034](https://github.com/XinOrigin/pogoforge/actions/runs/47797035034)，不夸大、不编造实物效果。  
+> **口径说明**：所有指标、CI 日志与限制项均严格对齐 [`README.md`](../README.md)、[`ACCEPTANCE.md`](../ACCEPTANCE.md) 及公开实跑记录 [GitHub Actions CI](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml)，不夸大、不编造实物效果。  
 > **必填参赛话题**：`#嘉立创EDA AI生态热身赛`（已在 Part 1、Part 2 正文与标题区预置）。
 
 ---
@@ -82,7 +82,7 @@
 git clone https://github.com/XinOrigin/pogoforge.git
 cd pogoforge
 npm ci
-npm test      # 全部 12 项单元 / E2E / 3D压板 / 浏览器同源 / 硬件回归 / HIL / 实时 MCP 测试（~11s）
+npm test      # 全部 17 项单元 / LINE-ARC 解析 / E2E / 3D压板 / 浏览器同源 / 硬件回归 / .eext / 实时 MCP 测试（TC1–TC9）
 npm run demo  # 一键产出 TC1/TC2 双板 .eprj3 + 顶层压板 DXF/STL/SCAD + 交互显微镜（~4s）
 ```
 
@@ -110,7 +110,8 @@ npm run demo  # 一键产出 TC1/TC2 双板 .eprj3 + 顶层压板 DXF/STL/SCAD +
 
 - **5 秒免安装浏览器工作台**：https://xinorigin.github.io/pogoforge/
 - **GitHub 开源仓库（MIT）**：https://github.com/XinOrigin/pogoforge
-- **云端官方 `v4.1.126` 真实引擎 CI 公开日志**：https://github.com/XinOrigin/pogoforge/actions/runs/47823735087
+- **云端官方 `v4.1.126` 真实引擎 CI 公开日志**：https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml
+- **嘉立创 EDA 专业版原生插件（`.eext`）**：https://github.com/XinOrigin/pogoforge/releases/tag/v1.0.0
 - **免运行验厂交付包（Release v1.0.0）**：https://github.com/XinOrigin/pogoforge/releases/tag/v1.0.0
 - **问题反馈 / 砸板子专用 Issue**：https://github.com/XinOrigin/pogoforge/issues
 
@@ -145,14 +146,14 @@ GitHub 开源仓（MIT）：https://github.com/XinOrigin/pogoforge
 - TC2（CyberTrack-A4 4L L 形板）：108/108 全通，真引擎全量加载 215/215 条四层线（含 L15:37 + L16:66），实出 .G1/.G2 内层 Gerber、SMT CPL 与 5 狗骨 L 形 .GKO，落位 4 根防弯柱 SP1-SP4，原生 DRC 0 违规，--patch-dut 通过 Delta-0 且原板 POURED SHA-256 100% 锁定
 - 19 块开源真实 .epcb2 盲测 0 崩溃
 
-【视频分段（总长 02:27 · 微软神经语音 Yunxi 配音）】
-00:00 开场：官方 v4.1.126 真实引擎打开与 0 DRC 渲染结果
-00:22 TC1 两层板 RA6E2：9/9 全通、拒扎槽孔与烧录命令生成
-00:44 TC2 四层 L 形板 CyberTrack-A4：108 针四层布通与 .G1/.G2/.GKO 实测
-01:07 零安装浏览器工作台、水密 3D 压板、公母铜柱 BOM 与 Python HIL 门禁
-01:25 故障注入拦截、畸形文件退出码 3 与 Delta-0 / POURED 铺铜锁
-01:46 12/12 单测、实时 MCP 闭环、19 板盲测与云端官方真引擎 CI
-02:08 总结、Release v1.0.0 与 5 秒在线试玩 / 3 分钟本地复现
+【视频分段（总长 02:18 · 实机 3D 压合录屏 + 微软神经语音 Yunxi）】
+00:00 开场实录：浏览器 0 点击 3D 五层三明治压合仿真（RA6E2 2L）
+00:21 官方 v4.1.126 真实无头引擎直出渲染与 4 板 0 DRC 核验
+00:40 实机录屏：CyberTrack-A4 四层 L 形 108 针 3D 爆炸图 + 可缩放显微镜
+01:02 1.2mm FR4 防压空栈叠、标准整数铜柱可采购 BOM 与实战 HIL
+01:25 Layer 11 LINE/ARC 拼环、旧版工程提示、故障注入与 Delta-0 锁铜
+01:43 17/17 单测、66.7 KB 原生 .eext 插件、3 层 MCP 与云端真引擎 CI
+02:02 G1–G5 验收总结、诚实边界与 5 秒 3D 体验 / 3 分钟本地复现
 
 【诚实边界说明】
 1. 尚未附带实物打样焊接照片（已完成云端官方引擎原生 DRC 0 违规与 Gerber/GKO/BOM 实测）；

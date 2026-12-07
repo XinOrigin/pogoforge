@@ -183,5 +183,47 @@ test('TC8 — Hardware Stackup, Multi-Edge Header Sizing, Dual-Side Guard & Supp
       assert.ok(distMm >= 3.71, `${sp.id} too close to ${pr.ref}: ${distMm.toFixed(2)} mm < 3.71 mm`);
     }
   }
-  assert.ok(stdCt.artifacts.bomCsv.includes('M3x13.5mm + 12mm Male-Female Brass Hex Standoff (M-F)'));
+  assert.ok(stdCt.artifacts.bomCsv.includes('M3x13mm + 12mm Brass Hex Standoff (M-F) + M3x0.5mm Washer (13.5mm effective)'));
+  assert.ok(stdCt.artifacts.bomCsv.includes('DIN988-M3x0.5mm-SHIM'));
+  assert.ok(stdCt.artifacts.bomCsv.includes('0-Cu 1.2mm FR4'));
+});
+
+test('TC9 — 3D Sandwich Scene Payload, Native JLCEDA Pro .eext Extension & --eda-drc Graceful Fallback', () => {
+  const ctZipBytes = new Uint8Array(fs.readFileSync(CYBER_ZIP));
+  const webCt = forgeFixtureInBrowser(
+    { kind: 'zip', name: 'cybertrack-a4.zip', bytes: ctZipBytes },
+    { profile: 'ict', pogo: 'P50', side: 'auto', untentVias: true },
+  );
+
+  // 9A: Live 3D exploded sandwich geometry payload exposed cleanly for viewer-3d.js
+  assert.ok(Array.isArray(webCt.pcbNames) && webCt.pcbNames.length >= 1);
+  assert.ok(webCt.scene3d, 'scene3d must be returned by browser bundle');
+  assert.ok(webCt.scene3d.dutOutlineMm.length >= 6, 'CyberTrack-A4 L-shape outline expected (>=6 verts)');
+  assert.ok(webCt.scene3d.cradleCavityMm.length >= 20, 'CyberTrack-A4 dogbone cavity polygon expected');
+  assert.equal(webCt.scene3d.probesMm.length, 108);
+  assert.equal(webCt.scene3d.supportPostsMm.length, 4);
+  assert.ok(webCt.scene3d.stlText.startsWith('solid '), 'scene3d must include raw watertight STL mesh');
+
+  // 9B: Official EasyEDA/JLCEDA Pro .eext extension bundle builds & validates
+  execFileSync(process.execPath, [path.join(ROOT, 'scripts/build-eext.mjs')], { cwd: ROOT, stdio: 'pipe' });
+  const eextPath = path.join(ROOT, 'dist/pogoforge-lceda-extension.eext');
+  assert.ok(fs.existsSync(eextPath), '.eext archive must exist');
+  const eextEntries = unzipSync(fs.readFileSync(eextPath));
+  assert.ok(eextEntries['extension.json'], '.eext must contain extension.json');
+  assert.ok(eextEntries['dist/index.js'] && eextEntries['dist/index.js'].length > 50_000, '.eext must bundle pure-JS compiler');
+  const extManifest = JSON.parse(new TextDecoder().decode(eextEntries['extension.json']));
+  assert.equal(extManifest.name, 'pogoforge-dft-fixture');
+  assert.ok(extManifest.headerMenus?.pcb?.length >= 1, 'extension.json must register PCB top menu');
+
+  // 9C: CLI `verify --eda-drc` gracefully degrades offline without crashing
+  const out = mkTmpDir('eda-drc');
+  try {
+    execFileSync(process.execPath, [CLI, 'forge', RA6E2_ZIP, '--profile=bringup', '--pogo=P75', `--out=${out}`], { stdio: 'pipe' });
+    const verOut = execFileSync(process.execPath, [CLI, 'verify', out, '--eda-drc', '--json'], { encoding: 'utf8' });
+    const verParsed = JSON.parse(verOut);
+    assert.equal(verParsed.ok, true);
+    assert.ok(verParsed.desktopDrc && typeof verParsed.desktopDrc.ran === 'boolean');
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
 });

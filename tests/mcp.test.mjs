@@ -24,11 +24,25 @@ test('TC5 — Live stdio MCP Server exposes annotated tools, auto-pitch verify, 
     const names = tools.tools.map((t) => t.name).sort();
     assert.deepEqual(names, ['dft_forge', 'dft_plan', 'dft_verify']);
 
-    // Verify tool annotations & parameter descriptions
+    // Verify tool annotations & parameter descriptions (3-layer electromechanical parity)
     const planTool = tools.tools.find((t) => t.name === 'dft_plan');
     const forgeTool = tools.tools.find((t) => t.name === 'dft_forge');
     assert.equal(planTool?.annotations?.readOnlyHint, true);
     assert.ok(forgeTool?.inputSchema?.properties?.pogo?.description, 'dft_forge.pogo must carry description');
+    assert.ok(
+      forgeTool?.description?.includes('3-layer') &&
+        forgeTool?.description?.includes('1.2mm FR4') &&
+        forgeTool?.description?.includes('.dxf/.stl/.scad'),
+      'dft_forge description must document complete 3-layer electromechanical fixture',
+    );
+
+    // Verify package.json exposes pogoforge-mcp bin alongside pogoforge
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    assert.ok(pkg.bin?.pogoforge, 'package.json must expose pogoforge bin');
+    assert.ok(
+      pkg.bin?.['pogoforge-mcp']?.endsWith('dist/mcp/server.js'),
+      'package.json must expose pogoforge-mcp -> dist/mcp/server.js',
+    );
 
     // Bringup plan (compact single-line JSON)
     const planCall = await client.callTool({
@@ -63,6 +77,13 @@ test('TC5 — Live stdio MCP Server exposes annotated tools, auto-pitch verify, 
     assert.equal(forgePayload.roundTripMaxResidualMm, 0);
     assert.equal(forgePayload.carrierGateOk, true);
     assert.equal(forgePayload.guidePlateGateOk, true);
+    assert.ok(forgePayload.pressPlateDxfPath && fs.existsSync(forgePayload.pressPlateDxfPath));
+    assert.ok(forgePayload.pressPlateStlPath && fs.existsSync(forgePayload.pressPlateStlPath));
+    assert.ok(forgePayload.pressPlateScadPath && fs.existsSync(forgePayload.pressPlateScadPath));
+    assert.equal(forgePayload.pressPlateStats?.manifold, true);
+    assert.equal(forgePayload.pressPlateStats?.openEdges, 0);
+    assert.equal(forgePayload.pressPlateStats?.thicknessMm, 3);
+    assert.ok(forgePayload.pressPlateStats?.stlTriangles >= 150);
 
     // Verify WITHOUT minPitchMm (must auto-derive 1.91mm from hil_manifest.json!)
     const verifyCall = await client.callTool({

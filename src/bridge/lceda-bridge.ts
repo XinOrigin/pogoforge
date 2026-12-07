@@ -17,6 +17,15 @@ export interface LcedaFormatValidateResult {
   reason?: string;
 }
 
+export interface LcedaHeadlessDrcResult {
+  ran: boolean;
+  ok: boolean;
+  boardsCount?: number;
+  violationCount?: number;
+  reason?: string;
+  raw?: unknown;
+}
+
 const CANDIDATE_BINARIES = [
   process.env.LCEDA_PRO_CLI,
   process.env.EASYEDA_PRO_CLI,
@@ -102,5 +111,77 @@ export function runOptionalDesktopFormatValidate(
     return { ran: true, ok: valid, raw: parsed };
   } catch (err) {
     return { ran: true, ok: false, reason: (err as Error).message };
+  }
+}
+
+/**
+ * Optionally launch `lceda-pro open --headless <eprj3>` + `invoke` `eda.pcb_Drc.checkDetailed()`
+ * on every board inside a forged `.eprj3` fixture project, then close the headless session.
+ * Gracefully degrades to `{ ran: false, ok: true }` when `lceda-pro` is not installed locally.
+ */
+export function runOptionalDesktopHeadlessDrc(
+  eprj3Path: string,
+  bridge?: LcedaBridgeStatus,
+): LcedaHeadlessDrcResult {
+  const status = bridge ?? probeLcedaBridge();
+  if (status.mode !== 'desktop-cli' || !status.executable) {
+    return { ran: false, ok: true, reason: status.reason };
+  }
+  let sessionId: string | null = null;
+  try {
+    const openOut = execFileSync(status.executable, ['open', '--headless', eprj3Path], {
+      encoding: 'utf8',
+      timeout: 30000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const opened = JSON.parse(openOut) as { ok?: boolean; value?: { sessionId?: string } };
+    sessionId = opened.value?.sessionId ?? null;
+    if (!opened.ok || !sessionId) {
+      return { ran: true, ok: false, reason: 'Failed to open headless lceda-pro session', raw: opened };
+    }
+    const invokeScript = `
+      const boards = await eda.dmt_Board.getAllBoardsInfo();
+      const pcbs = await eda.dmt_Pcb.getAllPcbsInfo();
+      let totalViolations = 0;
+      const details = [];
+      for (const pcb of pcbs) {
+        const openedUuid = await eda.dmt_EditorControl.openDocument(pcb.uuid);
+        const drc = await eda.pcb_Drc.checkDetailed(true, false, false);
+        const list = Array.isArray(drc) ? drc : (Array.isArray(drc?.list) ? drc.list : []);
+        totalViolations += list.length;
+        details.push({ name: pcb.name, opened: Boolean(openedUuid), violations: list.length });
+      }
+      return { boardsCount: boards.length, totalViolations, details };
+    `;
+    const invOut = execFileSync(
+      status.executable,
+      ['invoke', '--session', sessionId, '--code', invokeScript],
+      { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    const parsed = JSON.parse(invOut) as {
+      ok?: boolean;
+      value?: { boardsCount?: number; totalViolations?: number; details?: unknown[] };
+    };
+    const vCount = parsed.value?.totalViolations ?? 0;
+    return {
+      ran: true,
+      ok: Boolean(parsed.ok && vCount === 0),
+      boardsCount: parsed.value?.boardsCount ?? 0,
+      violationCount: vCount,
+      raw: parsed.value,
+    };
+  } catch (err) {
+    return { ran: true, ok: false, reason: (err as Error).message };
+  } finally {
+    if (sessionId && status.executable) {
+      try {
+        execFileSync(status.executable, ['session', 'close', '--session', sessionId], {
+          timeout: 8000,
+          stdio: 'ignore',
+        });
+      } catch {
+        // Ignore cleanup failures
+      }
+    }
   }
 }

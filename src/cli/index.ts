@@ -11,6 +11,7 @@ import {
   type PogoSeries,
   type ProbeSideOption,
 } from '../index.js';
+import { runOptionalDesktopHeadlessDrc } from '../bridge/lceda-bridge.js';
 
 function printHelp(): void {
   console.log(`PogoForge (探针工坊) — JLCEDA Pro (.eprj3) DFT & 1:1 Pogo-Pin Fixture Compiler
@@ -19,7 +20,7 @@ Usage:
   node dist/cli/index.js info   <dut.eprj3|dir|file.epcb2> [--pcb <name>] [--json]
   node dist/cli/index.js plan   <dut.eprj3|dir|file.epcb2> [options]
   node dist/cli/index.js forge  <dut.eprj3|dir|file.epcb2> --out <dir> [options]
-  node dist/cli/index.js verify <fixture-dir> [--dut <dut.eprj3>] [--min-pitch <mm>] [--json]
+  node dist/cli/index.js verify <fixture-dir> [--dut <dut.eprj3>] [--min-pitch <mm>] [--eda-drc] [--json]
 
 Options:
   --profile <bringup|ict>       Probe profile (default: bringup)
@@ -35,6 +36,7 @@ Options:
   --patch-dut                   Emit POURED-safe opt-in via-untent DUT copy alongside carrier
   --heights <file.json>         JSON map of component Z-height overrides (mm)
   --highspeed <file.json>       JSON map of high-speed net stub limits (mm)
+  --eda-drc                     Also run official lceda-pro headless native DRC if installed locally
   --json                        Emit machine-readable JSON output
 
 Examples:
@@ -68,6 +70,7 @@ const BOOL_FLAGS = new Set([
   'allow-smd-pads',
   'untent-vias',
   'patch-dut',
+  'eda-drc',
   'help',
 ]);
 
@@ -99,7 +102,7 @@ const ALLOWED_FLAGS_BY_CMD: Record<string, Set<string>> = {
     'highspeed',
     'json',
   ]),
-  verify: new Set(['dut', 'min-pitch', 'json']),
+  verify: new Set(['dut', 'min-pitch', 'eda-drc', 'json']),
 };
 
 const CommonSolveFlagsSchema = z.object({
@@ -136,6 +139,7 @@ const VerifyFlagsSchema = z.object({
     .refine((v) => v === undefined || (Number.isFinite(v) && v > 0 && v <= 20), {
       message: '--min-pitch must be a positive number (mm, <= 20)',
     }),
+  'eda-drc': z.boolean().optional(),
   json: z.boolean().optional(),
 });
 
@@ -374,14 +378,35 @@ function main(): number {
         dutPath: parsed.data.dut,
         minPitchMm: parsed.data['min-pitch'],
       });
+      let desktopDrc: ReturnType<typeof runOptionalDesktopHeadlessDrc> | undefined;
+      if (parsed.data['eda-drc']) {
+        const fixtureRoot = path.resolve(target);
+        const manifestFile = fs
+          .readdirSync(fixtureRoot, { withFileTypes: true })
+          .filter((d) => d.isDirectory())
+          .flatMap((d) => {
+            const sub = path.join(fixtureRoot, d.name);
+            return fs
+              .readdirSync(sub)
+              .filter((f) => f.endsWith('.eprj3'))
+              .map((f) => path.join(sub, f));
+          })[0];
+        if (manifestFile) {
+          desktopDrc = runOptionalDesktopHeadlessDrc(manifestFile);
+        }
+      }
+      const overallOk = res.ok && (!desktopDrc || desktopDrc.ok);
       if (asJson) {
-        console.log(JSON.stringify(res, null, 2));
+        console.log(JSON.stringify(desktopDrc ? { ...res, ok: overallOk, desktopDrc } : res, null, 2));
       } else {
-        console.log(`[PogoForge VERIFY] ${res.ok ? 'PASS' : 'FAIL'} — ${res.fixtureDir}`);
+        console.log(`[PogoForge VERIFY] ${overallOk ? 'PASS' : 'FAIL'} — ${res.fixtureDir}`);
         console.log(`  Manifest: ${res.manifestValid} | Carrier Gate: ${res.carrierGate.ok} (err=${res.carrierGate.summary.totalErrors}) | Guide Gate: ${res.guidePlateGate.ok} (err=${res.guidePlateGate.summary.totalErrors})`);
         console.log(`  Pitch Violations: ${res.probeSpacingViolations.length} | Fault Codes: ${res.faultCodes.join(', ') || 'NONE'}`);
+        if (desktopDrc) {
+          console.log(`  Desktop Native DRC (--eda-drc): ran=${desktopDrc.ran} | ok=${desktopDrc.ok}${desktopDrc.ran ? ` | boards=${desktopDrc.boardsCount} | violations=${desktopDrc.violationCount}` : ` | ${desktopDrc.reason}`}`);
+        }
       }
-      return res.ok ? 0 : 2;
+      return overallOk ? 0 : 2;
     }
 
     throw new CliValidationError(`Unknown command: ${cmd}`);

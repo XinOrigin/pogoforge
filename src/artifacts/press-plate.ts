@@ -1015,11 +1015,13 @@ function serializeOpenScad(
     `// Dimensions: ${fmt4(widthMm)} x ${fmt4(heightMm)} x ${fmt4(thicknessMm)} mm`,
     `// Recommended Material: ${material}`,
     `// Spring Ejection Load: ${round3(totalSpringForceKgf)} kgf`,
-    '// Units: millimeters (1:1 match with carrier.epcb2, guide_plate.epcb2, DXF, and STL)',
+    '// Z-Stackup Clamping Margin: 1.2 mm FR4 locating cradle leaves standard 1.6 mm DUT standing 0.4 mm proud for positive clamping (prevents equal-thickness bottom-out under +/-10% PCB tolerance)',
+    '// Units: millimeters (1:1 match with carrier.epcb2, 1.2mm FR4 guide_plate.epcb2, DXF, and STL)',
     '',
     `plate_width = ${fmt4(widthMm)};`,
     `plate_height = ${fmt4(heightMm)};`,
     `plate_thickness = ${fmt4(thicknessMm)};`,
+    'cradle_thickness = 1.2000; // 1.2 mm FR4 cradle clearance so 1.6 mm DUT stands 0.4 mm proud for positive clamping',
     `mounting_hole_d = ${fmt4(MOUNTING_HOLE_DIAMETER_MM)};`,
     `hole_segments = ${HOLE_CIRCLE_SEGMENTS};`,
     '',
@@ -1060,7 +1062,8 @@ function serializeOpenScad(
 /**
  * Compile a 1:1 electromechanical Top Hold-Down Press-Plate from a routed Carrier layout
  * and DFT mechanical plan into laser/CNC R12 ASCII DXF, parametric OpenSCAD, and a
- * verified watertight manifold ASCII STL mesh. Pure TypeScript with zero Node/DOM dependencies.
+ * verified watertight manifold ASCII STL mesh. Paired with a 1.2 mm FR4 locating cradle so a
+ * standard 1.6 mm DUT stands 0.4 mm proud for positive clamping. Pure TypeScript with zero Node/DOM dependencies.
  */
 export function compileTopPressPlate(
   projectName: string,

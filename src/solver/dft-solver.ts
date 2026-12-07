@@ -5,6 +5,7 @@ import {
   pointInBBox,
   pointInPolygon,
   pointToPolygonEdgeDist,
+  pointToSegmentDist,
   round3,
 } from '../format/geometry.js';
 import {
@@ -221,15 +222,15 @@ function estimateStubMmForFeature(
   pcb: ParsedPcb,
   netName: string,
   pt: Point2D,
+  netTracks?: ReadonlyArray<{ x1: number; y1: number; x2: number; y2: number }>,
 ): number {
-  // Estimate distance from feature to nearest same-net track endpoint (0 if sitting directly on route)
+  // True point-to-line-segment projection distance from feature to nearest same-net track segment
+  // (0 mm if sitting anywhere along a routed trace body, eliminating false mid-trace stub penalties).
+  const tracks = netTracks ?? pcb.tracks.filter((t) => t.netName === netName);
   let minDistMil = Infinity;
-  for (const t of pcb.tracks) {
-    if (t.netName !== netName) continue;
-    const d1 = dist2D(pt, { x: t.x1, y: t.y1 });
-    const d2 = dist2D(pt, { x: t.x2, y: t.y2 });
-    if (d1 < minDistMil) minDistMil = d1;
-    if (d2 < minDistMil) minDistMil = d2;
+  for (const t of tracks) {
+    const d = pointToSegmentDist(pt, { x: t.x1, y: t.y1 }, { x: t.x2, y: t.y2 });
+    if (d < minDistMil) minDistMil = d;
     if (minDistMil < 2) return 0;
   }
   return minDistMil === Infinity ? 0 : round3(milToMm(minDistMil));
@@ -282,9 +283,21 @@ function collectCandidatesForSide(
     arr.push(v);
   }
 
+  const tracksByNet = new Map<string, ParsedPcb['tracks']>();
+  for (const t of pcb.tracks) {
+    if (!t.netName || !targetMap.has(t.netName)) continue;
+    let arr = tracksByNet.get(t.netName);
+    if (!arr) {
+      arr = [];
+      tracksByNet.set(t.netName, arr);
+    }
+    arr.push(t);
+  }
+
   for (const net of targetNets) {
     const netPads = padsByNet.get(net.netName) ?? [];
     const netVias = viasByNet.get(net.netName) ?? [];
+    const netTracks = tracksByNet.get(net.netName) ?? [];
     const valid: ProbeCandidate[] = [];
     let blockedReason: InfeasibilityReason = 'NO_EXPOSED_FEATURE_ON_SIDE';
     let blockedDetail = `No plated pad or unmasked via reachable on ${side} side`;
@@ -378,7 +391,7 @@ function collectCandidatesForSide(
         continue;
       }
 
-      const stubMm = estimateStubMmForFeature(pcb, net.netName, pt);
+      const stubMm = estimateStubMmForFeature(pcb, net.netName, pt, netTracks);
       if (net.isHighSpeed && stubMm > net.maxStubMm) {
         if (blockedReason === 'NO_EXPOSED_FEATURE_ON_SIDE') {
           blockedReason = 'STUB_BUDGET_EXCEEDED';
@@ -449,8 +462,14 @@ function collectCandidatesForSide(
       }
       if (hitKeepout) continue;
 
-      const stubMm = estimateStubMmForFeature(pcb, net.netName, pt);
-      if (net.isHighSpeed && stubMm > net.maxStubMm) continue;
+      const stubMm = estimateStubMmForFeature(pcb, net.netName, pt, netTracks);
+      if (net.isHighSpeed && stubMm > net.maxStubMm) {
+        if (blockedReason === 'NO_EXPOSED_FEATURE_ON_SIDE') {
+          blockedReason = 'STUB_BUDGET_EXCEEDED';
+          blockedDetail = `High-speed net (${net.highSpeedReason}) via ${via.id} stub ${stubMm.toFixed(2)} mm > ${net.maxStubMm} mm`;
+        }
+        continue;
+      }
 
       valid.push({
         candidateId: `via:${via.id}:${side}`,
@@ -917,7 +936,7 @@ export function solveDftPlan(
   }
   if (pcb.npthHoles.length < 2) {
     warnings.push(
-      `DUT_LOW_NPTH: DUT has ${pcb.npthHoles.length} NPTH tooling hole(s) (<2); generated 1.6 mm FR4 perimeter-cradle locating plate with +0.20 mm slip fit & Ø2.0 mm CNC dogbone corner reliefs for mechanical registration`,
+      `DUT_LOW_NPTH: DUT has ${pcb.npthHoles.length} NPTH tooling hole(s) (<2); generated 1.2 mm FR4 perimeter-cradle locating plate (leaves 1.6 mm DUT 0.4 mm proud for positive clamping) with +0.20 mm slip fit & Ø2.0 mm CNC dogbone corner reliefs for mechanical registration`,
     );
   }
   if (pcb.stackup.assumedProfile) {
