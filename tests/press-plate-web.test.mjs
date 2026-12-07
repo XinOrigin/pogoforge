@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { unzipSync } from 'fflate';
+import { buildFixtureZipBytes, forgeFixtureInBrowser } from '../docs/app/pogoforge-web.js';
+import { forgeFixture, loadProject } from '../dist/index.js';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const CLI = path.join(ROOT, 'dist/cli/index.js');
+const RA6E2_ZIP = path.join(ROOT, 'docs/samples/ra6e2.zip');
+const CYBER_ZIP = path.join(ROOT, 'docs/samples/cybertrack-a4.zip');
+
+function mkTmpDir(prefix) {
+  return fs.mkdtempSync(path.join(os.tmpdir(), `pogoforge-ext-${prefix}-`));
+}
+
+test('TC6 — Electromechanical Top Press-Plate CAD (.dxf / .stl / .scad): watertight manifold & R12 DXF', () => {
+  const out = mkTmpDir('pressplate');
+  try {
+    const res1 = forgeFixture({
+      inputPath: path.join(ROOT, 'fixtures/ra6e2'),
+      outputDir: path.join(out, 'tc1'),
+      profile: 'bringup',
+      side: 'auto',
+      pogo: 'P75',
+    });
+    const res2 = forgeFixture({
+      inputPath: path.join(ROOT, 'fixtures/cybertrack-a4'),
+      outputDir: path.join(out, 'tc2'),
+      profile: 'ict',
+      side: 'auto',
+      pogo: 'P50',
+      untentVias: true,
+    });
+
+    for (const [label, res, expectedThick] of [
+      ['TC1', res1, 3.0],
+      ['TC2', res2, 4.0],
+    ]) {
+      const pp = res.artifacts.pressPlateStats;
+      assert.equal(pp.thicknessMm, expectedThick, `${label}: expected ${expectedThick}mm press-plate`);
+      assert.equal(pp.watertightCheck.manifold, true, `${label}: STL must be watertight manifold`);
+      assert.equal(pp.watertightCheck.openEdges, 0, `${label}: STL must have 0 open edges`);
+      assert.ok(pp.stlTriangles >= 150, `${label}: STL triangle count too low (${pp.stlTriangles})`);
+      assert.ok(pp.stlVolumeMm3 > 1000, `${label}: STL volume must be positive`);
+      assert.ok(pp.reliefWindowMm && pp.reliefWindowMm.w >= 12 && pp.reliefWindowMm.h >= 12, `${label}: relief window expected`);
+
+      // Verify files exist on disk & have valid ASCII headers/entities
+      const dxf = fs.readFileSync(res.artifacts.pressPlateDxfPath, 'utf8');
+      assert.ok(dxf.includes('AC1009') && dxf.includes('ENTITIES') && dxf.includes('EOF'), `${label}: invalid R12 DXF`);
+      const circleMatches = dxf.match(/\nCIRCLE\n/g) ?? [];
+      assert.equal(circleMatches.length, 4, `${label}: DXF must have 4x M3 stud CIRCLE entities`);
+      assert.ok(dxf.includes('RELIEF_WINDOW'), `${label}: DXF must emit RELIEF_WINDOW layer`);
+
+      const stl = fs.readFileSync(res.artifacts.pressPlateStlPath, 'utf8');
+      assert.ok(stl.startsWith('solid ') && stl.trimEnd().endsWith('endsolid ' + stl.split('\n')[0].slice(6).trim()));
+      assert.ok(!stl.includes('NaN') && !stl.includes('Infinity'), `${label}: STL must contain zero NaN/Infinity`);
+      const facetCount = (stl.match(/facet normal /g) ?? []).length;
+      assert.equal(facetCount, pp.stlTriangles, `${label}: STL facet count must match stats`);
+
+      const scad = fs.readFileSync(res.artifacts.pressPlateScadPath, 'utf8');
+      assert.ok(scad.includes('linear_extrude') && scad.includes('MH1'), `${label}: valid OpenSCAD expected`);
+    }
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('TC7 — Direct .zip Archive Input (CLI + SDK) & Zero-Install Browser Bundle Parity', () => {
+  const out = mkTmpDir('zip-web');
+  try {
+    // 7A: Direct .zip loading in Node SDK & CLI
+    const proj = loadProject(RA6E2_ZIP);
+    assert.equal(proj.projectName, 'RA6E2');
+    assert.ok(proj.pcbs.length >= 1);
+
+    const cliOut = execFileSync(
+      process.execPath,
+      [CLI, 'forge', RA6E2_ZIP, '--profile=bringup', '--pogo=P75', `--out=${out}`, '--json'],
+      { encoding: 'utf8' },
+    );
+    const cliParsed = JSON.parse(cliOut);
+    assert.equal(cliParsed.ok, true);
+    assert.equal(cliParsed.layout.routedNets.length, 9);
+    assert.equal(cliParsed.layout.unroutedNets.length, 0);
+
+    // 7B: Exact minified browser bundle (docs/app/pogoforge-web.js) compiles BOTH RA6E2 & CyberTrack-A4 in-memory!
+    const raZipBytes = new Uint8Array(fs.readFileSync(RA6E2_ZIP));
+    const webRa = forgeFixtureInBrowser(
+      { kind: 'zip', name: 'ra6e2.zip', bytes: raZipBytes },
+      { profile: 'bringup', pogo: 'P75', side: 'auto', untentVias: false },
+    );
+    assert.equal(webRa.ok, true);
+    assert.equal(webRa.layout.routedNets.length, 9);
+    assert.equal(webRa.layout.unroutedNets.length, 0);
+    assert.equal(webRa.verification.roundTripMaxResidualMm, 0);
+    assert.equal(webRa.verification.carrierGate.summary.totalErrors, 0);
+    assert.equal(webRa.artifacts.pressPlate.stats.watertightCheck.manifold, true);
+
+    const ctZipBytes = new Uint8Array(fs.readFileSync(CYBER_ZIP));
+    const webCt = forgeFixtureInBrowser(
+      { kind: 'zip', name: 'cybertrack-a4.zip', bytes: ctZipBytes },
+      { profile: 'ict', pogo: 'P50', side: 'auto', untentVias: true },
+    );
+    assert.equal(webCt.ok, true);
+    assert.equal(webCt.layout.layerCount, 4);
+    assert.equal(webCt.layout.routedNets.length, 108);
+    assert.equal(webCt.layout.unroutedNets.length, 0);
+    assert.ok(webCt.plan.supportPosts.length >= 1);
+    assert.equal(webCt.layout.pinoutSafety.highVoltageAdjacentToLogic, false);
+    assert.equal(webCt.verification.roundTripMaxResidualMm, 0);
+    assert.equal(webCt.verification.carrierGate.summary.totalErrors, 0);
+
+    // 7C: Browser ZIP packaging produces all 11 complete deliverables cleanly!
+    const outZipBytes = buildFixtureZipBytes(webCt);
+    const unzipped = unzipSync(outZipBytes);
+    const names = Object.keys(unzipped).sort();
+    for (const required of [
+      'CyberTrack-A4-fixture/CyberTrack-A4-fixture.eprj3',
+      'CyberTrack-A4-fixture/pcb/carrier.epcb2',
+      'CyberTrack-A4-fixture/pcb/guide_plate.epcb2',
+      'top_press_plate.dxf',
+      'top_press_plate.stl',
+      'top_press_plate.scad',
+      'fixture_bom.csv',
+      'probe_map.csv',
+      'hil_manifest.json',
+      'fixture_test.py',
+      'microscope.html',
+    ]) {
+      assert.ok(names.includes(required), `Browser ZIP missing required deliverable: ${required}`);
+      assert.ok(unzipped[required].length > 100, `Browser ZIP deliverable too small: ${required}`);
+    }
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+});

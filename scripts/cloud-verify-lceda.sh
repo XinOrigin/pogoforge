@@ -8,6 +8,7 @@ set -euo pipefail
 #          - Asserts 100% of emitted copper tracks (including 4L Inner1/Inner2) & 100% of vias loaded cleanly
 #          - Runs real native `eda.pcb_Drc.checkDetailed()` with 5 mil SAFE rule active (asserts 0 violations!)
 #          - Extracts real official Gerber ZIPs + BOM `.xlsx` + official rendered PNG screenshots
+#          - Captures non-destructive bonus official DFM summary, Pick-and-Place (CPL), and 2D/3D preview renders
 #          - Unzips Gerber ZIPs and verifies `guide_plate` `.GKO` contains both outer frame + inner CNC dogbone cutout!
 # Usage:
 #   bash scripts/cloud-verify-lceda.sh              # Build, run demo, then verify against official binary
@@ -155,11 +156,11 @@ run_real_engine_case() {
   fi
 
   echo "[Cloud Real-Engine] Invoking live EasyEDA Pro v${LCEDA_VER} engine on session=${sid} (${tag})..."
-  timeout 120s "${LCEDA_BIN}" invoke --session "${sid}" --code-file "$(pwd)/scripts/cloud-invoke-verify.js" \
+  timeout 180s "${LCEDA_BIN}" invoke --session "${sid}" --code-file "$(pwd)/scripts/cloud-invoke-verify.js" \
     > "${LOG_DIR}/invoke-${tag}.raw.json" 2> "${LOG_DIR}/invoke-${tag}.err" || true
   timeout 20s "${LCEDA_BIN}" session close --session "${sid}" --destroy >/dev/null 2>&1 || true
 
-  # Decode Gerber ZIPs, BOM .xlsx, and official rendered PNGs, then enforce strict real-engine assertions!
+  # Decode Gerber ZIPs, BOM .xlsx, CPL, official rendered PNGs & bonus 2D/3D previews, then enforce strict real-engine assertions!
   node -e '
     const fs = require("fs");
     const path = require("path");
@@ -220,6 +221,11 @@ run_real_engine_case() {
         gkoStats: null,
         bomBytes: 0,
         renderPngBytes: 0,
+        dfm: item.dfm || null,
+        cplBytes: 0,
+        preview2dBytes: 0,
+        preview3dBytes: 0,
+        bonusNotes: Array.isArray(item.bonusNotes) ? [...item.bonusNotes] : [],
         errors: item.errors,
       };
 
@@ -283,10 +289,61 @@ run_real_engine_case() {
         summaryEntry.bomBytes = bomBuf.length;
       }
 
-      if (item.renderPng && item.renderPng.ok && item.renderPng.base64) {
-        const pngBuf = Buffer.from(item.renderPng.base64, "base64");
+      const renderPngBase64 = (item.renderPng && item.renderPng.ok && item.renderPng.base64) ? item.renderPng.base64 : null;
+      if (renderPngBase64) {
+        const pngBuf = Buffer.from(renderPngBase64, "base64");
         fs.writeFileSync(path.join(outDir, `${safeName}-render.png`), pngBuf);
         summaryEntry.renderPngBytes = pngBuf.length;
+      }
+
+      // Non-destructive bonus artifact decoding (CPL, 2D preview, 3D preview)
+      try {
+        if (item.cpl && item.cpl.base64) {
+          const cplBuf = Buffer.from(item.cpl.base64, "base64");
+          if (cplBuf.length > 0) {
+            const rawCplName = typeof item.cpl.name === "string"
+              ? path.basename(item.cpl.name).replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^_+|_+$/g, "")
+              : "";
+            const cplFileName = rawCplName && /^[a-zA-Z0-9]/.test(rawCplName) && /\.(csv|xlsx|xls|txt)$/i.test(rawCplName)
+              ? rawCplName
+              : `${safeName}-cpl.csv`;
+            fs.writeFileSync(path.join(outDir, cplFileName), cplBuf);
+            summaryEntry.cplBytes = cplBuf.length;
+          }
+        }
+      } catch (e) {
+        summaryEntry.bonusNotes.push(`postprocess.cpl: ${String(e)}`);
+      }
+
+      let preview2dBase64 = null;
+      try {
+        if (item.preview2dPng && item.preview2dPng.ok !== false && typeof item.preview2dPng.base64 === "string" && item.preview2dPng.base64.length > 0) {
+          preview2dBase64 = item.preview2dPng.base64;
+          if (preview2dBase64 !== renderPngBase64) {
+            const p2dBuf = Buffer.from(preview2dBase64, "base64");
+            if (p2dBuf.length > 0) {
+              fs.writeFileSync(path.join(outDir, `${safeName}-preview2d.png`), p2dBuf);
+              summaryEntry.preview2dBytes = p2dBuf.length;
+            }
+          }
+        }
+      } catch (e) {
+        summaryEntry.bonusNotes.push(`postprocess.preview2dPng: ${String(e)}`);
+      }
+
+      try {
+        if (item.preview3dPng && item.preview3dPng.ok !== false && typeof item.preview3dPng.base64 === "string" && item.preview3dPng.base64.length > 0) {
+          const preview3dBase64 = item.preview3dPng.base64;
+          if (preview3dBase64 !== renderPngBase64 && preview3dBase64 !== preview2dBase64) {
+            const p3dBuf = Buffer.from(preview3dBase64, "base64");
+            if (p3dBuf.length > 0) {
+              fs.writeFileSync(path.join(outDir, `${safeName}-preview3d.png`), p3dBuf);
+              summaryEntry.preview3dBytes = p3dBuf.length;
+            }
+          }
+        }
+      } catch (e) {
+        summaryEntry.bonusNotes.push(`postprocess.preview3dPng: ${String(e)}`);
       }
 
       if (/carrier/i.test(item.name)) {

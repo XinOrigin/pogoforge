@@ -1,4 +1,4 @@
-import { sha256Hex } from '../format/crdt.js';
+import { sha256Hex } from '../format/crdt-core.js';
 import { expandBBox, milToMm, mmToMil } from '../format/geometry.js';
 import type { BBox, ComponentInfo, ParsedPcb } from '../format/types.js';
 

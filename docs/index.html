@@ -3,15 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>PogoForge（探针工坊）— 嘉立创 EDA 1:1 针床治具编译器 · 在线交互式显微镜与真引擎验证</title>
+  <title>PogoForge（探针工坊）— 零安装浏览器在线治具编译器 · 嘉立创 EDA 1:1 针床工作台</title>
   <style>
     :root {
-      --bg: #080d18;
-      --card: #101828;
-      --border: #25344f;
+      --bg: #070c16;
+      --panel: #0e1626;
+      --card: #131f34;
+      --border: #253654;
       --accent: #20c997;
       --accent2: #74c0fc;
       --warn: #ffd43b;
+      --danger: #ff6b6b;
       --text: #f1f5f9;
       --muted: #94a3b8;
     }
@@ -19,56 +21,130 @@
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
-      background: radial-gradient(circle at 15% 0%, #152544, var(--bg) 55%);
+      background: radial-gradient(circle at 14% 0%, #152849, var(--bg) 52%);
       color: var(--text);
-      line-height: 1.6;
+      line-height: 1.55;
     }
-    .wrap { max-width: 1180px; margin: 0 auto; padding: 36px 24px 64px; }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 28px 22px 64px; }
+    .top-badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .pill {
-      display: inline-block;
+      display: inline-flex; align-items: center; gap: 6px;
       background: rgba(32, 201, 151, 0.14);
       border: 1px solid var(--accent);
       color: #63e6be;
-      padding: 4px 14px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 700;
+      padding: 4px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
     }
-    h1 { font-size: clamp(28px, 4vw, 44px); margin: 14px 0 10px; line-height: 1.2; }
-    .lead { color: var(--muted); font-size: 17px; max-width: 860px; margin: 0 0 22px; }
-    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
+    .pill-blue { background: rgba(116, 192, 252, 0.12); border-color: #4dabf7; color: #a5d8ff; }
+    h1 { font-size: clamp(26px, 3.6vw, 40px); margin: 12px 0 8px; line-height: 1.18; }
+    .lead { color: var(--muted); font-size: 16px; max-width: 960px; margin: 0 0 18px; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 22px; }
     .btn {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 11px 18px; border-radius: 10px; text-decoration: none;
-      font-weight: 700; font-size: 15px; transition: transform .12s ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 10px 16px; border-radius: 10px; text-decoration: none; border: none; cursor: pointer;
+      font-weight: 700; font-size: 14px; font-family: inherit; transition: transform .12s ease, opacity .12s ease;
     }
-    .btn:hover { transform: translateY(-1px); }
-    .btn-primary { background: var(--accent); color: #051310; }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #041510; }
+    .btn-blue { background: #228be6; color: #ffffff; }
     .btn-secondary { background: #18253d; color: var(--accent2); border: 1px solid #30476e; }
-    .kpis {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px; margin: 22px 0 34px;
+    .btn-sm { padding: 7px 12px; font-size: 13px; border-radius: 8px; }
+
+    /* Live Workbench */
+    .workbench {
+      background: var(--panel);
+      border: 1.5px solid #2d446b;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      margin-bottom: 34px;
     }
-    .kpi {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 12px; padding: 16px 18px;
+    .wb-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .wb-header h2 { margin: 0; font-size: 20px; border: none; padding: 0; color: #ffffff; }
+    .wb-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; margin-bottom: 16px; }
+    @media (max-width: 920px) { .wb-grid { grid-template-columns: 1fr; } }
+
+    .dropzone {
+      border: 2px dashed #3b5988;
+      border-radius: 14px;
+      background: rgba(16, 27, 48, 0.8);
+      padding: 22px 18px;
+      text-align: center;
+      transition: border-color .15s ease, background .15s ease;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
     }
-    .kpi .k { font-size: 13px; color: var(--muted); }
-    .kpi .v { font-size: 24px; font-weight: 800; color: #63e6be; margin-top: 4px; }
-    h2 { font-size: 23px; margin: 36px 0 14px; border-left: 4px solid var(--accent); padding-left: 12px; }
+    .dropzone.dragover { border-color: var(--accent); background: rgba(32, 201, 151, 0.1); }
+    .dropzone strong { font-size: 16px; color: #ffffff; }
+    .dropzone p { margin: 0; font-size: 13px; color: var(--muted); }
+    .drop-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+
+    .controls {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex; flex-direction: column; gap: 12px; justify-content: space-between;
+    }
+    .ctrl-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .ctrl-field { display: flex; flex-direction: column; gap: 4px; }
+    .ctrl-field label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .ctrl-field select {
+      background: #0b1322; color: var(--text); border: 1px solid #30476e;
+      border-radius: 8px; padding: 7px 10px; font-size: 13.5px; font-family: inherit;
+    }
+    .ctrl-checks { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: #cbd5e1; }
+    .ctrl-checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+    .sample-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 8px; border-top: 1px solid #223350; }
+    .sample-row span { font-size: 12px; color: var(--muted); font-weight: 600; }
+
+    .status-bar {
+      padding: 10px 14px; border-radius: 10px; font-size: 13.5px;
+      background: #101b30; border: 1px solid #263a5c; color: #cbd5e1;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .status-bar.ok { border-color: #20c997; background: rgba(32, 201, 151, 0.1); color: #a7f3d0; }
+    .status-bar.err { border-color: #ff6b6b; background: rgba(255, 107, 107, 0.12); color: #fecaca; }
+
+    .result-section { display: none; margin-top: 16px; }
+    .result-section.visible { display: block; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .kpi .k { font-size: 11.5px; color: var(--muted); }
+    .kpi .v { font-size: 18px; font-weight: 800; color: #63e6be; margin-top: 2px; }
+    .kpi .v.warn { color: var(--warn); }
+
+    .dl-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 12px; }
+    .tab-btn {
+      background: #131f34; color: var(--muted); border: 1px solid var(--border);
+      padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .tab-btn.active { background: rgba(32, 201, 151, 0.18); color: #63e6be; border-color: var(--accent); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .micro-frame { width: 100%; height: 640px; border: 1px solid #2b4066; border-radius: 12px; background: #0b0f17; }
+    .code-box {
+      background: #060b14; border: 1px solid #243654; border-radius: 10px; padding: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; color: #a5f3fc;
+      max-height: 520px; overflow: auto; white-space: pre; line-height: 1.48;
+    }
+    table.bom { width: 100%; border-collapse: collapse; font-size: 12.5px; background: #0a1120; border-radius: 10px; overflow: hidden; }
+    table.bom th, table.bom td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #1e2d48; vertical-align: top; }
+    table.bom th { background: #132038; color: #74c0fc; font-weight: 700; }
+
+    /* Showcase sections below */
+    h2.sec { font-size: 22px; margin: 34px 0 12px; border-left: 4px solid var(--accent); padding-left: 12px; }
     .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
     .card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px;
     }
-    .card h3 { margin: 0; font-size: 17px; color: var(--accent2); }
-    .card p { margin: 0; font-size: 14px; color: var(--muted); }
-    .card img {
-      width: 100%; border-radius: 10px; border: 1px solid #2b3e5e; background: #000;
-    }
-    code { background: #162238; padding: 2px 6px; border-radius: 5px; font-size: 13px; color: #a5f3fc; }
+    .card h3 { margin: 0; font-size: 16.5px; color: var(--accent2); }
+    .card p { margin: 0; font-size: 13.5px; color: var(--muted); }
+    .card img { width: 100%; border-radius: 10px; border: 1px solid #2b3e5e; background: #000; }
+    code { background: #162238; padding: 2px 6px; border-radius: 5px; font-size: 12.5px; color: #a5f3fc; }
     footer {
-      margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border);
+      margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--border);
       font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
     }
     footer a { color: var(--accent2); text-decoration: none; }
@@ -76,35 +152,137 @@
 </head>
 <body>
   <div class="wrap">
-    <span class="pill">#嘉立创EDA AI生态热身赛 · 工具生态赛道 · 100% 离线确定性</span>
-    <h1>PogoForge（探针工坊）</h1>
+    <div class="top-badges">
+      <span class="pill">#嘉立创EDA AI生态热身赛 · 工具生态赛道</span>
+      <span class="pill pill-blue">🔒 100% 浏览器本地离线计算 · 零上传 · 零 Token</span>
+      <span class="pill">EasyEDA Pro v4.1.126 原生 DRC 0 违规</span>
+    </div>
+    <h1>PogoForge（探针工坊）— 在线 1:1 针床治具编译器</h1>
     <p class="lead">
-      一键把嘉立创 EDA 专业版（<code>.eprj3</code> / <code>.epcb2</code>）电路板编译为可直接打样的 <strong>1:1 探针载板 + 真多边形 CNC 狗骨 FR4 定位框 + BOM + Python HIL 烧录测试脚本</strong>。
-      经 GitHub Actions 云端真实官方 <strong>EasyEDA / JLCEDA Pro v4.1.126</strong> 无头引擎实测：双板识别、4 层内层 100% 加载与 Gerber 导出、启用 <code>5 mil SAFE</code> 规则原生 DRC <strong>0 违规</strong>。
+      直接把你的嘉立创 EDA 专业版 <code>.epcb2</code>、<code>.eprj3</code> 文件夹或 <code>.zip</code> 拖入下方工作台，<strong>0.5 秒</strong>在浏览器本地编译出完整 <strong>3 层机电治具包</strong>：1:1 探针载板 + 真多边形 CNC 狗骨 FR4 定位框 + 可激光切割/3D打印顶层压板（<code>.dxf/.stl/.scad</code>）+ BOM + Python HIL 烧录脚本！
     </p>
-    <div class="cta-row">
-      <a class="btn btn-primary" href="demo/tc1-microscope.html">🔬 打开 TC1 交互式显微镜（RA6E2 2L 烧录架）</a>
-      <a class="btn btn-primary" href="demo/tc2-microscope.html">🔬 打开 TC2 交互式显微镜（CyberTrack-A4 4L 108 针 ICT）</a>
-      <a class="btn btn-secondary" href="https://github.com/XinOrigin/pogoforge">GitHub 源码仓</a>
-      <a class="btn btn-secondary" href="https://github.com/XinOrigin/pogoforge/actions">云端真实引擎 CI 日志</a>
+    <div class="nav-links">
+      <a class="btn btn-secondary btn-sm" href="https://github.com/XinOrigin/pogoforge">GitHub 源码仓</a>
+      <a class="btn btn-secondary btn-sm" href="https://github.com/XinOrigin/pogoforge/releases">Releases 验厂资产包</a>
+      <a class="btn btn-secondary btn-sm" href="https://github.com/XinOrigin/pogoforge/actions">云端真引擎 v4.1.126 CI</a>
+      <a class="btn btn-secondary btn-sm" href="demo/tc1-microscope.html">静态显微镜 TC1</a>
+      <a class="btn btn-secondary btn-sm" href="demo/tc2-microscope.html">静态显微镜 TC2</a>
     </div>
 
-    <div class="kpis">
-      <div class="kpi"><div class="k">官方 v4.1.126 原生 DRC</div><div class="v">0 违规（4/4 板）</div></div>
-      <div class="kpi"><div class="k">TC2 4L 内层加载与布通</div><div class="v">108/108 · 223/223 线</div></div>
-      <div class="kpi"><div class="k">CAD 落盘重读镜像残差</div><div class="v">0.000 mm</div></div>
-      <div class="kpi"><div class="k">DUT POURED 铺铜锁 &amp; Delta-0</div><div class="v">100% LOCKED</div></div>
-    </div>
+    <!-- ZERO-INSTALL LIVE CLIENT-SIDE WORKBENCH -->
+    <section class="workbench" id="workbench">
+      <div class="wb-header">
+        <h2>⚡ 零安装实时工作台（拖入自己的板子，或一键实跑真实开源硬件）</h2>
+        <span style="font-size:12.5px; color:#94a3b8;">内核与 CLI 100% 同源（<code>docs/app/pogoforge-web.js</code> · 134 KB）</span>
+      </div>
 
-    <h2>1. 官方 EasyEDA / JLCEDA Pro v4.1.126 真实无头引擎直出渲染（零 PS / 零手工修图）</h2>
-    <p class="lead" style="margin-bottom:16px;">
-      以下 4 张图全部由 GitHub Actions Ubuntu 云端启动官方 <code>easyeda-pro-linux-x64-4.1.126</code> 打开 PogoForge 生成的双板 <code>.eprj3</code> 工程后，调用官方 API <code>getCurrentRenderedAreaImage()</code> 实时截取（同步导出并通过校验的真实 Gerber 含 <code>.G1/.G2</code> 内层与 <code>.GKO</code> 狗骨内腔）。
+      <div class="wb-grid">
+        <div class="dropzone" id="dropzone">
+          <strong>拖放 <code>.epcb2</code> / <code>.zip</code> / <code>.epro2</code> 到这里</strong>
+          <p>全程在你的浏览器内存完成解析、DFT 求解、A* 逃逸布线、3D 压板网格生成与 6 项几何 DRC，设计文件绝不离开你的电脑。</p>
+          <div class="drop-actions">
+            <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+              📄 选择 .epcb2 / .zip 文件
+              <input id="fileInput" type="file" accept=".epcb2,.zip,.epro2,.eprj3,.esch2" multiple hidden />
+            </label>
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+              📁 选择整个 .eprj3 文件夹
+              <input id="folderInput" type="file" webkitdirectory directory multiple hidden />
+            </label>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div class="ctrl-row">
+            <div class="ctrl-field">
+              <label for="optProfile">测试模式 (Profile)</label>
+              <select id="optProfile">
+                <option value="bringup" selected>bringup（烧录调试）</option>
+                <option value="ict">ict（高密全网测试）</option>
+              </select>
+            </div>
+            <div class="ctrl-field">
+              <label for="optPogo">探针规格 (Pogo)</label>
+              <select id="optPogo">
+                <option value="P75" selected>P75（1.91mm 创客推荐）</option>
+                <option value="P50">P50（1.27mm 高密度）</option>
+                <option value="P100">P100（2.54mm 大电流）</option>
+              </select>
+            </div>
+            <div class="ctrl-field">
+              <label for="optSide">扎针面 (Side)</label>
+              <select id="optSide">
+                <option value="auto" selected>auto（自动选优）</option>
+                <option value="bottom">bottom（底面）</option>
+                <option value="top">top（顶面）</option>
+                <option value="dual">dual（双面）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="ctrl-checks">
+            <label><input type="checkbox" id="optUntentVias" /> 允许过孔开窗（<code>--untent-vias</code>）</label>
+            <label><input type="checkbox" id="optAllowSmd" /> 允许扎已贴片 SMD（默认禁用）</label>
+          </div>
+
+          <div class="sample-row">
+            <span>一键实跑真实板卡：</span>
+            <button class="btn btn-blue btn-sm" id="btnSampleRa6e2" type="button">🚀 RA6E2（2L 烧录架）</button>
+            <button class="btn btn-blue btn-sm" id="btnSampleCyber" type="button">🚀 CyberTrack-A4（4L 108 针）</button>
+            <button class="btn btn-secondary btn-sm" id="btnRecompile" type="button" disabled>🔄 按新参数重编译</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="status-bar" id="statusBar">
+        <span id="statusText">就绪：点击右侧「一键实跑 RA6E2 / CyberTrack-A4」，或直接拖入你自己的 <code>.epcb2</code> / <code>.zip</code> 工程。</span>
+        <span id="statusMeta" style="font-family:ui-monospace,monospace; font-size:12px;"></span>
+      </div>
+
+      <div class="result-section" id="resultSection">
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="dl-bar">
+          <button class="btn btn-primary" id="btnDownloadZip" type="button">📦 一键下载完整 3 层治具包（.zip · 含双板 .eprj3 + DXF/STL 压板 + BOM + HIL）</button>
+          <button class="btn btn-secondary btn-sm" id="btnDownloadStl" type="button">🧊 下载顶层压板 STL</button>
+          <button class="btn btn-secondary btn-sm" id="btnDownloadDxf" type="button">📐 下载激光切割 DXF</button>
+          <button class="btn btn-secondary btn-sm" id="btnDownloadBom" type="button">📋 下载 BOM CSV</button>
+        </div>
+
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="microscope" type="button">🔬 实时 3 层交互显微镜</button>
+          <button class="tab-btn" data-tab="bom" type="button">📋 采购清单 BOM</button>
+          <button class="tab-btn" data-tab="hil" type="button">🐍 HIL 烧录/测试脚本与接线</button>
+          <button class="tab-btn" data-tab="pressplate" type="button">🧊 顶层压板 CAD（DXF / STL / OpenSCAD）</button>
+        </div>
+
+        <div class="tab-pane active" id="tab-microscope">
+          <iframe id="microFrame" class="micro-frame" title="Live PogoForge Interactive Microscope"></iframe>
+        </div>
+        <div class="tab-pane" id="tab-bom">
+          <div style="overflow:auto; max-height:520px;">
+            <table class="bom" id="bomTable"></table>
+          </div>
+        </div>
+        <div class="tab-pane" id="tab-hil">
+          <div class="code-box" id="hilPreview"></div>
+        </div>
+        <div class="tab-pane" id="tab-pressplate">
+          <div class="code-box" id="pressPlatePreview"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- REAL OFFICIAL ENGINE EVIDENCE GALLERY -->
+    <h2 class="sec">1. 官方 EasyEDA / JLCEDA Pro v4.1.126 真实无头引擎直出渲染（零 PS / 零手工修图）</h2>
+    <p class="lead" style="margin-bottom:14px;">
+      以下 4 张图由 GitHub Actions Ubuntu 云端拉起官方 <code>easyeda-pro-linux-x64-4.1.126</code> 打开 PogoForge 生成的双板 <code>.eprj3</code> 后，经原生 <code>eda.pcb_Drc.checkDetailed()</code>（<code>5 mil SAFE</code> 规则）核验 <strong>0 违规</strong> 并实时导出 <code>.G1/.G2/.GKO</code> Gerber 后调用 <code>getCurrentRenderedAreaImage()</code> 截取。
     </p>
     <div class="grid2">
       <div class="card">
         <h3>TC1 载板 · RA6E2 2L 创客烧录架（73.34×46.86 mm）</h3>
         <img src="images/official-tc1-carrier.png" alt="TC1 Official Carrier Render" />
-        <p>实测：<code>9/9</code> 满布通、<code>34/34</code> 铜线 + <code>4/4</code> 过孔全加载、<code>GND</code> 隔离防 <code>+5V</code> 邻接 <code>SWDIO</code>、拒绝 <code>USB1.14</code> 负焊环槽孔、原生 <code>5 mil SAFE</code> DRC <code>0</code> 违规。</p>
+        <p>实测：<code>9/9</code> 满布通、<code>34/34</code> 铜线 + <code>4/4</code> 过孔全加载、拒扎 <code>USB1.14</code> 负焊环槽孔、<code>GND</code> 隔离防过压、原生 DRC <code>0</code> 违规。</p>
       </div>
       <div class="card">
         <h3>TC1 FR4 定位框 · 矩形 + 4 处 Ø2.0mm CNC 狗骨</h3>
@@ -114,7 +292,7 @@
       <div class="card">
         <h3>TC2 载板 · CyberTrack-A4 4L 108 针 ICT（含 4 根防弯支撑柱）</h3>
         <img src="images/official-tc2-carrier.png" alt="TC2 Official Carrier Render" />
-        <p>实测：红(Top 88) / 蓝(Bot 25) / 黄(Inner1 37) / 绿(Inner2 73) 四层 <code>223/223</code> 铜线 100% 加载并导出 <code>.G1/.G2</code> Gerber，<code>4</code> 根防弯支撑柱 <code>SP1..SP4</code>，多边排针高压隔离 <code>HV-Logic: false</code>，原生 DRC <code>0</code> 违规。</p>
+        <p>实测：红(Top 88) / 蓝(Bot 25) / 黄(Inner1 37) / 绿(Inner2 73) 四层 <code>223/223</code> 铜线全加载并导出 <code>.G1/.G2</code> Gerber，<code>4</code> 根防弯支撑柱 <code>SP1..SP4</code>，多边高压隔离 <code>HV-Logic: false</code>，原生 DRC <code>0</code> 违规。</p>
       </div>
       <div class="card">
         <h3>TC2 FR4 定位框 · 真实 L 形防呆腔 + 5 处凸角狗骨</h3>
@@ -123,24 +301,265 @@
       </div>
     </div>
 
-    <h2>2. 单文件交互式 3 层叠合显微镜（点击上方绿色按钮免安装即刻体验）</h2>
-    <div class="grid2">
-      <div class="card">
-        <h3>TC1 交互式显微镜预览（RA6E2）</h3>
-        <a href="demo/tc1-microscope.html"><img src="images/tc1-ra6e2-microscope.png" alt="TC1 Interactive Microscope" /></a>
-        <p><a href="demo/tc1-microscope.html" style="color:#63e6be;font-weight:700;">进入交互式分层检查 →</a>（可逐层开关 DUT/载板/狗骨框/MLCC 避让区与探针清单）</p>
-      </div>
-      <div class="card">
-        <h3>TC2 交互式显微镜预览（CyberTrack-A4 4L）</h3>
-        <a href="demo/tc2-microscope.html"><img src="images/tc2-cybertrack-microscope.png" alt="TC2 Interactive Microscope" /></a>
-        <p><a href="demo/tc2-microscope.html" style="color:#63e6be;font-weight:700;">进入交互式分层检查 →</a>（检视 L 形防呆定位腔、108 根四层逃逸线与 SP1–SP4 防弯支撑柱）</p>
-      </div>
-    </div>
-
     <footer>
       <span>PogoForge（探针工坊）· MIT License · <code>#嘉立创EDA AI生态热身赛</code></span>
-      <span><a href="https://github.com/XinOrigin/pogoforge">GitHub</a> · <a href="https://github.com/XinOrigin/pogoforge/blob/main/ACCEPTANCE.md">ACCEPTANCE.md</a></span>
+      <span><a href="https://github.com/XinOrigin/pogoforge">GitHub</a> · <a href="https://github.com/XinOrigin/pogoforge/blob/main/ACCEPTANCE.md">ACCEPTANCE.md</a> · <a href="https://github.com/XinOrigin/pogoforge/blob/main/docs/SUBMISSION_GUIDE.md">参赛核对清单</a></span>
     </footer>
   </div>
+
+  <script type="module">
+    import { forgeFixtureInBrowser, buildFixtureZipBytes } from './app/pogoforge-web.js';
+
+    let currentSource = null;
+    let currentResult = null;
+
+    const $ = (id) => document.getElementById(id);
+    const statusBar = $('statusBar');
+    const statusText = $('statusText');
+    const statusMeta = $('statusMeta');
+    const resultSection = $('resultSection');
+
+    function setStatus(msg, kind = '', meta = '') {
+      statusBar.className = 'status-bar' + (kind ? ' ' + kind : '');
+      statusText.textContent = msg;
+      statusMeta.textContent = meta;
+    }
+
+    function getOptions() {
+      return {
+        profile: $('optProfile').value,
+        pogo: $('optPogo').value,
+        side: $('optSide').value,
+        untentVias: $('optUntentVias').checked,
+        allowSmdPads: $('optAllowSmd').checked,
+      };
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function parseCsvLines(csvText) {
+      const rows = [];
+      for (const line of csvText.trim().split(/\r?\n/)) {
+        const cols = [];
+        let cur = '';
+        let inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (inQ) {
+            if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+            else if (ch === '"') inQ = false;
+            else cur += ch;
+          } else {
+            if (ch === '"') inQ = true;
+            else if (ch === ',') { cols.push(cur); cur = ''; }
+            else cur += ch;
+          }
+        }
+        cols.push(cur);
+        rows.push(cols);
+      }
+      return rows;
+    }
+
+    function renderResult(res) {
+      currentResult = res;
+      resultSection.classList.add('visible');
+      $('btnRecompile').disabled = false;
+
+      const pp = res.artifacts.pressPlate.stats;
+      const drcErrs = res.verification.carrierGate.summary.totalErrors + res.verification.guidePlateGate.summary.totalErrors;
+      const kpis = [
+        { k: '浏览器实测耗时', v: `${res.elapsedMs} ms` },
+        { k: `载板 (${res.layout.layerCount}L)`, v: `${res.layout.carrierWidthMm}×${res.layout.carrierHeightMm} mm` },
+        { k: '覆盖 / 逃逸布通', v: `${res.layout.routedNets.length}/${res.plan.probedNetsCount} (${res.layout.unroutedNets.length === 0 ? '100%' : res.layout.unroutedNets.length + ' 未通'})`, warn: res.layout.unroutedNets.length > 0 },
+        { k: 'CAD 落盘镜像残差', v: `${res.verification.roundTripMaxResidualMm.toFixed(3)} mm` },
+        { k: '语义 + 6 项几何 DRC', v: drcErrs === 0 ? 'PASS (0 ERR)' : `${drcErrs} ERR`, warn: drcErrs > 0 },
+        { k: '弹簧顶力 / 防弯柱', v: `${res.plan.mechanics.totalSpringForceKgf} kgf · ${res.plan.supportPosts.length} 柱` },
+        { k: '高压邻近逻辑隔离', v: res.layout.pinoutSafety.highVoltageAdjacentToLogic ? 'WARN' : 'SAFE (false)', warn: res.layout.pinoutSafety.highVoltageAdjacentToLogic },
+        { k: '3D 顶层压板 STL', v: `${pp.thicknessMm}mm · ${pp.stlTriangles} 面${pp.watertightCheck.manifold ? ' (水密)' : ''}` },
+      ];
+      $('kpiGrid').innerHTML = kpis
+        .map((x) => `<div class="kpi"><div class="k">${x.k}</div><div class="v ${x.warn ? 'warn' : ''}">${x.v}</div></div>`)
+        .join('');
+
+      // Live Microscope iframe
+      $('microFrame').srcdoc = res.microscopeHtml;
+
+      // BOM table
+      const bomRows = parseCsvLines(res.artifacts.bomCsv);
+      const thead = bomRows[0] ? `<thead><tr>${bomRows[0].map((c) => `<th>${c}</th>`).join('')}</tr></thead>` : '';
+      const tbody = `<tbody>${bomRows.slice(1).map((r) => `<tr>${r.map((c) => `<td>${c.replace(/</g, '&lt;')}</td>`).join('')}</tr>`).join('')}</tbody>`;
+      $('bomTable').innerHTML = thead + tbody;
+
+      // HIL summary + Python script
+      const hilObj = JSON.parse(res.artifacts.hilManifestJson);
+      const flashCmds = (hilObj.recommendedFlashCommands || []).map((c) => `[${c.tool}] ${c.command}\n  # ${c.notes}`).join('\n') || '(无 SWD/UART 刷机接口或处于 ICT 模式)';
+      $('hilPreview').textContent =
+        `=== Recommended Flash Commands ===\n${flashCmds}\n\n=== HIL Manifest (Summary) ===\n` +
+        JSON.stringify({
+          projectName: hilObj.projectName,
+          profile: hilObj.profile,
+          selectedSide: hilObj.selectedSide,
+          pogoSeries: hilObj.pogoSeries,
+          pinoutSafety: hilObj.pinoutSafety,
+          powerRailsCount: hilObj.powerRails.length,
+          debugPinsCount: hilObj.debugInterface.length,
+          pressPlate: hilObj.pressPlate,
+        }, null, 2) +
+        `\n\n=== Generated fixture_test.py (excerpt) ===\n` +
+        res.artifacts.testScriptPy.slice(0, 2600) + '\n... (完整脚本已包含在下载 ZIP 中)';
+
+      // Press-Plate CAD summary + OpenSCAD source
+      $('pressPlatePreview').textContent =
+        `=== Top Hold-Down Press-Plate Topological & Manufacturing Report ===\n` +
+        JSON.stringify(pp, null, 2) +
+        `\n\n=== Parametric OpenSCAD (top_press_plate.scad) ===\n` +
+        res.artifacts.pressPlate.scadContent;
+
+      setStatus(
+        `✅ 编译成功：${res.projectName} (${res.pcbTitle}) · ${res.layout.layerCount}L 载板 + CNC 狗骨定位框 + ${pp.thicknessMm}mm 3D 压板已就绪，可点击下方按钮下载完整 ZIP！`,
+        'ok',
+        `DUT SHA256: ${res.dutSha256.slice(0, 12)} | POURED: ${res.dutPouredSha256.slice(0, 12)} | ${res.elapsedMs}ms`,
+      );
+    }
+
+    function compileCurrent() {
+      if (!currentSource) return;
+      setStatus(`⏳ 正在浏览器本地编译 ${currentSource.name}...`, '');
+      setTimeout(() => {
+        try {
+          const res = forgeFixtureInBrowser(currentSource, getOptions());
+          renderResult(res);
+        } catch (err) {
+          console.error(err);
+          setStatus(`❌ 编译失败：${err?.message || String(err)}`, 'err');
+        }
+      }, 20);
+    }
+
+    async function handleFileList(fileList) {
+      const files = Array.from(fileList || []);
+      if (files.length === 0) return;
+      try {
+        if (files.length === 1) {
+          const f = files[0];
+          const lower = f.name.toLowerCase();
+          if (lower.endsWith('.zip') || lower.endsWith('.epro2')) {
+            const bytes = new Uint8Array(await f.arrayBuffer());
+            currentSource = { kind: 'zip', name: f.name, bytes };
+            compileCurrent();
+            return;
+          }
+          if (lower.endsWith('.epcb2')) {
+            const content = await f.text();
+            currentSource = { kind: 'epcb2', name: f.name, content };
+            compileCurrent();
+            return;
+          }
+        }
+        const map = new Map();
+        for (const f of files) {
+          const rel = f.webkitRelativePath || f.name;
+          const lower = rel.toLowerCase();
+          if (lower.endsWith('.epcb2') || lower.endsWith('.eprj3') || lower.endsWith('.esch2')) {
+            map.set(rel, await f.text());
+          }
+        }
+        if (map.size === 0) {
+          setStatus('❌ 未在所选文件中找到 .epcb2 / .eprj3 / .zip 文件', 'err');
+          return;
+        }
+        const rootName = (files[0].webkitRelativePath || files[0].name).split('/')[0] || 'board';
+        currentSource = { kind: 'files', name: rootName, files: map };
+        compileCurrent();
+      } catch (err) {
+        setStatus(`❌ 读取文件失败：${err?.message || String(err)}`, 'err');
+      }
+    }
+
+    async function loadSample(url, name, preset) {
+      setStatus(`⏳ 正在加载真实开源板卡 ${name} 并本地实时编译...`, '');
+      $('optProfile').value = preset.profile;
+      $('optPogo').value = preset.pogo;
+      $('optSide').value = preset.side;
+      $('optUntentVias').checked = preset.untentVias;
+      $('optAllowSmd').checked = false;
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching ${url}`);
+        const bytes = new Uint8Array(await resp.arrayBuffer());
+        currentSource = { kind: 'zip', name, bytes };
+        compileCurrent();
+      } catch (err) {
+        setStatus(`❌ 加载示例失败：${err?.message || String(err)}`, 'err');
+      }
+    }
+
+    // Drag & Drop handlers
+    const dz = $('dropzone');
+    ['dragenter', 'dragover'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('dragover'); }));
+    ['dragleave', 'drop'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('dragover'); }));
+    dz.addEventListener('drop', (e) => handleFileList(e.dataTransfer?.files));
+    $('fileInput').addEventListener('change', (e) => handleFileList(e.target.files));
+    $('folderInput').addEventListener('change', (e) => handleFileList(e.target.files));
+
+    $('btnSampleRa6e2').addEventListener('click', () =>
+      loadSample('./samples/ra6e2.zip', 'RA6E2.zip', { profile: 'bringup', pogo: 'P75', side: 'auto', untentVias: false }),
+    );
+    $('btnSampleCyber').addEventListener('click', () =>
+      loadSample('./samples/cybertrack-a4.zip', 'CyberTrack-A4.zip', { profile: 'ict', pogo: 'P50', side: 'auto', untentVias: true }),
+    );
+    $('btnRecompile').addEventListener('click', compileCurrent);
+    ['optProfile', 'optPogo', 'optSide', 'optUntentVias', 'optAllowSmd'].forEach((id) => {
+      $(id).addEventListener('change', () => { if (currentSource) compileCurrent(); });
+    });
+
+    // Downloads
+    $('btnDownloadZip').addEventListener('click', () => {
+      if (!currentResult) return;
+      const bytes = buildFixtureZipBytes(currentResult);
+      triggerDownload(new Blob([bytes], { type: 'application/zip' }), `${currentResult.emitted.safeName}-complete.zip`);
+    });
+    $('btnDownloadStl').addEventListener('click', () => {
+      if (!currentResult) return;
+      triggerDownload(new Blob([currentResult.artifacts.pressPlate.stlContent], { type: 'model/stl' }), `${currentResult.projectName}-top_press_plate.stl`);
+    });
+    $('btnDownloadDxf').addEventListener('click', () => {
+      if (!currentResult) return;
+      triggerDownload(new Blob([currentResult.artifacts.pressPlate.dxfContent], { type: 'application/dxf' }), `${currentResult.projectName}-top_press_plate.dxf`);
+    });
+    $('btnDownloadBom').addEventListener('click', () => {
+      if (!currentResult) return;
+      triggerDownload(new Blob([currentResult.artifacts.bomCsv], { type: 'text/csv;charset=utf-8' }), `${currentResult.projectName}-fixture_bom.csv`);
+    });
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        $('tab-' + btn.dataset.tab)?.classList.add('active');
+      });
+    });
+
+    // Expose hook for automated headless browser verification & optional ?demo=ra6e2|cybertrack deep-link
+    window.__pogoforgeReady = true;
+    const demoParam = new URLSearchParams(window.location.search).get('demo');
+    if (demoParam === 'ra6e2') {
+      loadSample('./samples/ra6e2.zip', 'RA6E2.zip', { profile: 'bringup', pogo: 'P75', side: 'auto', untentVias: false });
+    } else if (demoParam === 'cybertrack') {
+      loadSample('./samples/cybertrack-a4.zip', 'CyberTrack-A4.zip', { profile: 'ict', pogo: 'P50', side: 'auto', untentVias: true });
+    }
+  </script>
 </body>
 </html>

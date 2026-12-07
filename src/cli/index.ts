@@ -355,6 +355,7 @@ function main(): number {
         console.log(`  Disk Round-Trip CAD Residual: ${res.verification.roundTripMaxResidualMm.toFixed(3)} mm | DUT POURED Locked: ${res.verification.dutPouredLocked}`);
         console.log(`  Dual-Gate Validate: carrier=${res.verification.carrierGate.ok} (err=${res.verification.carrierGate.summary.totalErrors}), guide=${res.verification.guidePlateGate.ok} (err=${res.verification.guidePlateGate.summary.totalErrors})`);
         console.log(`  BOM: ${res.artifacts.bomCsvPath}`);
+        console.log(`  Top Press-Plate CAD: ${res.artifacts.pressPlateDxfPath} | ${res.artifacts.pressPlateStlPath} (${res.artifacts.pressPlateStats.thicknessMm}mm, ${res.artifacts.pressPlateStats.stlTriangles} tris, manifold=${res.artifacts.pressPlateStats.watertightCheck.manifold})`);
         console.log(`  HIL Script: ${res.artifacts.testScriptPath}`);
         console.log(`  Microscope HTML: ${res.viewerHtmlPath}`);
       }
