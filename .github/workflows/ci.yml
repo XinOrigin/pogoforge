@@ -38,7 +38,6 @@ jobs:
     runs-on: ubuntu-latest
     needs: offline-test-and-demo
     timeout-minutes: 10
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -41,13 +41,14 @@ echo "[Cloud Verify] Found binary: ${LCEDA_BIN}"
 
 run_lceda() {
   if command -v xvfb-run >/dev/null 2>&1; then
-    xvfb-run -a "${LCEDA_BIN}" --no-sandbox "$@"
+    xvfb-run -a "${LCEDA_BIN}" "$@"
   else
-    "${LCEDA_BIN}" --no-sandbox "$@"
+    "${LCEDA_BIN}" "$@"
   fi
 }
 
-run_lceda --help | head -n 5 || true
+run_lceda --help > "${LOG_DIR}/help.txt" 2> "${LOG_DIR}/help.stderr.log" || true
+head -n 12 "${LOG_DIR}/help.txt" || true
 
 CASES=(
   "tc1-carrier|out/demo/tc1-ra6e2-bringup/RA6E2-fixture/pcb/carrier.epcb2"
@@ -64,19 +65,25 @@ for entry in "${CASES[@]}"; do
   echo "[Cloud Verify] Official lceda-pro format validate [${tag}] -> ${epcb}"
   if ! run_lceda format validate --file "${epcb}" > "${out_json}" 2> "${LOG_DIR}/${tag}.stderr.log"; then
     echo "[Cloud Verify] FAIL: non-zero exit validating ${tag}" >&2
+    cat "${out_json}" >&2 || true
     cat "${LOG_DIR}/${tag}.stderr.log" >&2 || true
     FAILED=1
     continue
   fi
-  # Strictly assert parsed.ok === true && parsed.value?.ok === true (reject silent value.ok: false!)
+  # Strictly assert parsed.ok === true && parsed.value?.ok === true (reject silent value.ok: false or missing value)
   if ! node -e '
     const fs = require("fs");
     const raw = fs.readFileSync(process.argv[1], "utf8").trim();
     const start = raw.indexOf("{");
     if (start < 0) { console.error("No JSON payload in output:", raw); process.exit(1); }
     const parsed = JSON.parse(raw.slice(start));
-    const ok = Boolean(parsed.ok && (parsed.value === undefined ? true : parsed.value.ok !== false));
-    console.log("  Result:", JSON.stringify({ ok: parsed.ok, valueOk: parsed.value?.ok, errors: parsed.value?.errorCount ?? 0 }));
+    const ok = parsed.ok === true && parsed.value?.ok === true;
+    console.log("  Result:", JSON.stringify({
+      ok: parsed.ok,
+      valueOk: parsed.value?.ok,
+      errors: parsed.value?.errorCount ?? parsed.value?.errors?.length ?? 0,
+      warnings: parsed.value?.warningCount ?? parsed.value?.warnings?.length ?? 0,
+    }));
     if (!ok) { console.error("  Validation failed payload:", raw); process.exit(1); }
   ' "${out_json}"; then
     FAILED=1
