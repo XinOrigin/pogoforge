@@ -50,6 +50,11 @@ if [[ -z "${LCEDA_BIN}" ]]; then
   exit 1
 fi
 chmod +x "${LCEDA_BIN}"
+LCEDA_DIR="$(dirname "${LCEDA_BIN}")"
+if [[ -f "${LCEDA_DIR}/chrome-sandbox" ]] && command -v sudo >/dev/null 2>&1; then
+  sudo chown root:root "${LCEDA_DIR}/chrome-sandbox" || true
+  sudo chmod 4755 "${LCEDA_DIR}/chrome-sandbox" || true
+fi
 echo "[Cloud Verify] Found binary: ${LCEDA_BIN}"
 
 run_lceda() {
