@@ -1,0 +1,51 @@
+{
+  "name": "pogoforge",
+  "version": "1.0.0",
+  "description": "PogoForge (探针工坊) — Deterministic Dual-Mode DFT Probe Solver & 1:1 Zero-Offset Pogo-Pin Carrier + FR4 Locating Plate (.eprj3) Compiler for JLCEDA Pro",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "pogoforge": "./dist/cli/index.js",
+    "pogoforge-mcp": "./dist/mcp/server.js"
+  },
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "vendor",
+    "skills",
+    "fixtures",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "demo": "npm run build && node scripts/demo.mjs",
+    "pogoforge": "node dist/cli/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  },
+  "keywords": [
+    "jlceda",
+    "easyeda-pro",
+    "eprj3",
+    "dft",
+    "pogo-pin",
+    "test-fixture",
+    "pcb",
+    "eda",
+    "mcp"
+  ]
+}
