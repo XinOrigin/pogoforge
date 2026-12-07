@@ -5,6 +5,7 @@
 > **Track**: Tool Ecosystem Track (`工具生态赛道` — CLI · SDK · Drop-in stdio MCP · Agent Skill · CI)  
 > **Contest Hashtag**: `#嘉立创EDA AI生态热身赛`
 
+[![CI & Cloud lceda-pro Verify](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml/badge.svg)](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node >=20](https://img.shields.io/badge/Node.js-%3E%3D20-339933.svg)](https://nodejs.org)
 [![Offline Deterministic](https://img.shields.io/badge/Runtime-100%25%20Offline%20Deterministic-20c997.svg)](#)
@@ -101,7 +102,7 @@ All bundled assets carry verbatim permissive licenses ([`fixtures/LICENSE-APACHE
 
 - **Drop-In `.mcp.json`**: Shipped at repo root ([`.mcp.json`](.mcp.json)) for Cursor, Claude Code, Codex, Antigravity, and Track A hardware agents.
 - **Agent Skill**: Copy [`skills/pogoforge/SKILL.md`](skills/pogoforge/SKILL.md) into your agent's skills folder.
-- **Cloud `lceda-pro` CI**: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs Node 20/22 offline checks plus an Ubuntu headless (`xvfb-run --no-sandbox`) `cloud-lceda-pro-verify` job executing official `lceda-pro-linux-x64-4.1.126` `format validate` and strictly asserting `parsed.ok && parsed.value?.ok` on all 4 generated `.epcb2` boards.
+- **Cloud Official `lceda-pro` / `easyeda-pro` CI (Verified Green)**: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) passes Node 20/22 offline checks AND official Ubuntu headless (`xvfb-run`) **`EasyEDA / JLCEDA Pro v4.1.126.e878aa07` `format validate`** across all 4 generated `.epcb2` boards with **`error: 0, warning: 0, info: 0, problems: []`** ([Run #47785932703](https://github.com/XinOrigin/pogoforge/actions/runs/47785932703)).
 
 ---
 
@@ -110,7 +111,7 @@ All bundled assets carry verbatim permissive licenses ([`fixtures/LICENSE-APACHE
 See [`ACCEPTANCE.md`](ACCEPTANCE.md) for the weighted machine-verifiable G1–G5 checklist. Current limitations:
 1. `.epcb2` lacks 3D component Z-height metadata; tall-part clearance uses a built-in package table + `--heights <json>` override (`assumedHeightsHash` logged).
 2. Targets folder-format `.eprj3`/`.epcb2` (not legacy `.epro2` ZIPs) and 2D FR4 CNC locating frames (no 3D STEP clamp CAD export; mechanical hold-down clamp hardware is specified in `fixture_bom.csv`).
-3. Cloud official `lceda-pro format validate` executes in GitHub Actions upon public push (local offline tests validate via vendored MIT `validate-source.js` + strict semantic/enum checks + 6-check 2D DRC); no physical fabricated jig photos are bundled yet.
+3. Official cloud `v4.1.126` `format validate` passes 4/4 generated `.epcb2` boards in GitHub Actions (`0 error / 0 warning`); no physical fabricated jig photos are bundled yet.
 
 ---
 

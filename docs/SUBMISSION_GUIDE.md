@@ -29,4 +29,5 @@
 - [x] 仓库内置 5 组可运行测试案例（TC1–TC5，全离线 `<7s` 跑通，含自包含 `fixtures/malformed-sample.epcb2`）
 - [x] 全部内嵌样例为合法 Apache-2.0 / MIT 开源许可并随仓附带完整 `fixtures/LICENSE-APACHE-2.0.txt` 与归属声明
 - [x] 演示视频（`docs/demo/pogoforge-demo-1080p.mp4`）为 30fps 有声中文字幕动画演示，覆盖场景痛点、实机运行与显微镜、故障注入/异常容错及验收完成度与现有限制
-- [ ] 推送至公开 GitHub `https://github.com/XinOrigin/pogoforge`（建议按真实迭代节奏分批推送增量提交），触发 GitHub Actions 中的 `offline-test-and-demo` 与 `cloud-lceda-pro-verify` 云端官方 `lceda-pro format validate` 校验，并将演示视频上传至 B 站/立创平台后填入报名表
+- [x] 已推送至公开 GitHub `https://github.com/XinOrigin/pogoforge`，GitHub Actions 中 `offline-test-and-demo`（Node 20/22）与 `cloud-lceda-pro-verify`（官方 Linux `v4.1.126.e878aa07` `format validate` 4 板 `0 error / 0 warning`）已实测全绿（[Run #47785932703](https://github.com/XinOrigin/pogoforge/actions/runs/47785932703)）
+- [ ] 将 `docs/demo/pogoforge-demo-1080p.mp4` 上传至 B 站/立创开源平台并粘贴公开视频链接至报名表（保留话题 `#嘉立创EDA AI生态热身赛`）

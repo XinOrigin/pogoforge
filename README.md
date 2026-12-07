@@ -5,6 +5,7 @@
 > **参赛赛道**：工具生态赛道（CLI · SDK · 零配置 MCP · Agent Skill · CI 脚本）  
 > **统一参赛话题**：`#嘉立创EDA AI生态热身赛`
 
+[![CI & Cloud lceda-pro Verify](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml/badge.svg)](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node >=20](https://img.shields.io/badge/Node.js-%3E%3D20-339933.svg)](https://nodejs.org)
 [![Offline Deterministic](https://img.shields.io/badge/Runtime-100%25%20Offline%20Deterministic-20c997.svg)](#)
@@ -126,8 +127,12 @@ python3 out/ra6e2-jig/fixture_test.py --flash-cmd
 ### 2. 开箱即用 Agent Skill
 将 [`skills/pogoforge/SKILL.md`](skills/pogoforge/SKILL.md) 复制到你的 Agent Skills 目录即可自动触发 `dft_plan → dft_forge → dft_verify` 确定性工作流。
 
-### 3. 云端 / GitHub Actions 官方 `lceda-pro` Linux 校验
-本地不强制安装桌面端（自动运行在 `mode: "offline"`）；推送到 GitHub 后，[`.github/workflows/ci.yml`](.github/workflows/ci.yml) 中的 `cloud-lceda-pro-verify` 任务会复用离线 Demo 产物，自动安装无头 Electron 依赖与 `xvfb-run`，拉取官方 `lceda-pro-linux-x64-4.1.126.zip` 并逐板校验 `carrier.epcb2` 与 `guide_plate.epcb2`（严格断言 `parsed.ok && parsed.value?.ok` 并上传各板 JSON 日志产物）。
+### 3. 云端 / GitHub Actions 官方 `lceda-pro` / `easyeda-pro` Linux 实测绿灯
+本地不强制安装桌面端（自动运行在 `mode: "offline"`）；[`.github/workflows/ci.yml`](.github/workflows/ci.yml) 中的 `cloud-lceda-pro-verify` 已在 GitHub Actions Ubuntu 云端完成真官方 **`EasyEDA / JLCEDA Pro v4.1.126.e878aa07`** `format validate` 实测并全部通过（见公开实跑记录 [Run #47785932703](https://github.com/XinOrigin/pogoforge/actions/runs/47785932703)）：
+- `tc1-ra6e2-bringup/carrier.epcb2`（7 嵌入文档，218 条记录）：`ok: true` · `error: 0, warning: 0, info: 0`（91 ms）
+- `tc1-ra6e2-bringup/guide_plate.epcb2`（37 条记录，`POLY(11)` 狗骨腔）：`ok: true` · `error: 0, warning: 0, info: 0`（90 ms）
+- `tc2-cybertrack-ict/carrier.epcb2`（13 嵌入文档，1,263 条记录，4L 107/107）：`ok: true` · `error: 0, warning: 0, info: 0`（111 ms）
+- `tc2-cybertrack-ict/guide_plate.epcb2`（37 条记录，L 形 `POLY(11)` 5 狗骨腔）：`ok: true` · `error: 0, warning: 0, info: 0`（91 ms）
 
 ---
 
@@ -138,7 +143,7 @@ python3 out/ra6e2-jig/fixture_test.py --flash-cmd
   1. `.epcb2` 文件本身不含器件 3D 高度，限高避让依赖内置封装查表 + 用户 `--heights <json>` 覆盖（结果附带 `assumedHeightsHash` 溯源哈希）；
   2. 本版聚焦文件夹格式 `.eprj3` / `.epcb2`（不直接解析旧版 `.epro2` ZIP），定位框为 2D 铣削 FR4 框体（不含 3D 亚克力压板/快速夹钳 STEP 模型导出，BOM 已自动列出对应压紧件与防弹飞力学规格）；
   3. 极端密集 150+ 针超满载板若 4L 通道饱和，未布通网络会诚实标记 `UNROUTED` 绝不强行短路，方便工程师在嘉立创 EDA 中微调或升级六层板；
-  4. 本仓库尚未附带实板打样照片与本地桌面端 `lceda-pro` 实测截图，云端官方 `lceda-pro format validate` 需在公开推送 GitHub Actions 后触发实跑核验。
+  4. 本仓库已通过 GitHub Actions 云端官方 Linux `v4.1.126` `format validate` 4 板 `0 error / 0 warning` 实测，但尚未附带物理打样治具实拍照片。
 
 ---
 
