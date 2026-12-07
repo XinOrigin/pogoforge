@@ -274,32 +274,32 @@ const scenes = [
   },
   {
     name: '04-microscope-bom-hil',
-    narration: '同步交付零 Chrome 交互式三层显微镜，已托管 GitHub Pages 点开即看；BOM 采用无冲突公母铜柱压合栈叠，Python 测试脚本严禁 NaN、零伏死轨与缺失通断阻值。',
-    caption: '免安装在线显微镜（GitHub Pages）+ 无孔位冲突 M-F 公母铜柱压合 BOM + 严苛 Python HIL（拒 NaN / 0V 死轨 / --unpowered）',
+    narration: '同步交付零安装纯浏览器工作台与水密三维顶层压板。打开网页即可拖入自己的电路板零点五秒生成互动显微镜、激光切割 DXF、三维打印 STL、公母铜柱 BOM 与防绕过 Python 脚本。',
+    caption: '零安装纯浏览器工作台（GitHub Pages · 134KB 离线）+ 顶层压板 DXF/水密 STL + M-F 铜柱 BOM + 严苛 HIL（拒 NaN/0V）',
     html: wrapScene({
       stepIdx: 4,
       totalSteps: TOTAL,
-      badge: '04 · 在线交互式显微镜 · 机械 BOM 栈叠 · 严苛 HIL 门禁',
-      title: '零虚标生产包：可交互分层检查 + 真实压合力学 + 防绕过脚本',
-      subtitle: 'M3 公母铜柱从载板底面锁紧、顶部螺柱穿过定位框与压板；fixture_test.py 拒绝 NaN / 0V 死轨 / 空连续性',
-      caption: '免安装在线显微镜（GitHub Pages）+ 无孔位冲突 M-F 公母铜柱压合 BOM + 严苛 Python HIL（拒 NaN / 0V 死轨 / --unpowered）',
+      badge: '04 · 零安装浏览器工作台 · 3D 水密压板 CAD · 严苛 HIL',
+      title: '全栈三明治闭环：5 秒网页直用 + DXF/STL 压板 + 压合 BOM',
+      subtitle: '打开 https://xinorigin.github.io/pogoforge/ 拖入 .epcb2/.zip 即可本地离线下载 11 项完整交付物（永不上传）',
+      caption: '零安装纯浏览器工作台（GitHub Pages · 134KB 离线）+ 顶层压板 DXF/水密 STL + M-F 铜柱 BOM + 严苛 HIL（拒 NaN/0V）',
       bodyHtml: `
         <div class="grid-split" style="height:100%; max-height:690px; align-items:stretch;">
           <div class="render-card" style="padding:10px; justify-content:space-between;">
-            <div class="render-hdr"><span>零 Chrome 交互式显微镜（tc2-microscope.html）</span><span class="pill-ok">GitHub Pages Live</span></div>
+            <div class="render-hdr"><span>零 Chrome 交互式显微镜 + 在线拖放工作台（134 KB 纯前端）</span><span class="pill-ok">GitHub Pages Live</span></div>
             <img style="width:100%; height:620px; object-fit:contain; border-radius:8px; background:#070c16;" src="data:image/png;base64,${microTc2}"/>
           </div>
           <div style="display:flex; flex-direction:column; gap:12px; min-height:0; justify-content:space-between;">
             <div class="term" style="flex:1; min-height:0;">
-              <div class="term-bar"><span>TC2 fixture_bom.csv（M-F 公母铜柱 + SP1–SP4 防弯柱 + 翼形压板）</span></div>
+              <div class="term-bar"><span>TC2 fixture_bom.csv（M-F 铜柱 + SP1–SP4 防弯柱 + 4mm 顶压板 DXF/STL）</span></div>
               <pre style="font-size:13.2px; line-height:1.38; padding:12px 16px;">${esc(bomTc2Lines)}</pre>
             </div>
             <div class="card" style="padding:14px 18px;">
-              <h2 style="font-size:21px; margin-bottom:6px;">fixture_test.py 严苛测试护栏（均已 E2E 实测）</h2>
-              <ul style="font-size:17.5px; line-height:1.48;">
-                <li>默认上电模式：<b>0.0 V 死轨必 FAIL</b>，电压窗正则隔离 <code>15V/3.5V</code> 误匹配。</li>
-                <li>数值卫生：<code>math.isfinite</code> 拒绝 <b>NaN / Inf / 负阻值</b>；调试脚缺 <code>continuity_ohms</code> 必 FAIL。</li>
-                <li>预上电安全：支持 <code>--unpowered</code> 校验短路电阻、通断及 <code>|V| ≤ 0.25V</code>。</li>
+              <h2 style="font-size:21px; margin-bottom:6px;">机电三明治 + 严苛 HIL 护栏（TC6 / TC7 全覆盖）</h2>
+              <ul style="font-size:17.2px; line-height:1.45;">
+                <li><b>顶层压板直出</b>：<code>top_press_plate.dxf</code>（R12 激光切）+ 水密流形 <code>.stl</code>（<code>openEdges=0</code>）+ <code>.scad</code>。</li>
+                <li><b>防绕过 HIL</b>：默认上电 <b>0.0 V 死轨 / NaN / 缺连续性必 FAIL</b>，支持 <code>--unpowered</code> 预检。</li>
+                <li><b>零门槛复现</b>：浏览器工作台支持 <code>.epcb2</code>/<code>.eprj3</code>/<code>.zip</code> 拖入并一键打包 11 项完整 ZIP。</li>
               </ul>
             </div>
           </div>
@@ -334,28 +334,28 @@ const scenes = [
   },
   {
     name: '06-cloud-ci-mcp-fuzz',
-    narration: '自动化验证方面，本地九项单测含实时 stdio MCP 全绿，七仓十九块真实开源板盲测零崩溃；GitHub Actions 云端每次推送自动跑通真官方四点一引擎 DRC、Gerber 与渲染验证。',
-    caption: 'npm test 9/9 PASS（含实时 stdio MCP）· 19 块真实开源板盲测 19/19 零崩溃 · GitHub Actions 真引擎 CI Run #47797035034 全绿',
+    narration: '自动化验证方面，本地十一项单测含三维压板流形、浏览器同源打包与实时 stdio MCP 全绿，七仓十九块真实开源板盲测零崩溃；云端 CI 实测通过真官方四点一引擎 DRC、Gerber 与 CPL 导出。',
+    caption: 'npm test 11/11 PASS（含 TC6 3D 压板 + TC7 浏览器工作台 + MCP）· 19 块实板盲测 PASS · 云端真引擎 CI 导出 Gerber/BOM/CPL',
     html: wrapScene({
       stepIdx: 6,
       totalSteps: TOTAL,
-      badge: '06 · 云端真引擎 CI · 9/9 单测 · 实时 MCP · 19 板盲测',
-      title: '全链路公开可复验：CLI · 3-Tool MCP · Skill · 云端真实内核',
+      badge: '06 · 云端真引擎 CI · 11/11 单测 · 实时 MCP · 19 板盲测',
+      title: '全链路公开可复验：CLI · 网页工作台 · MCP · 云端真实内核',
       subtitle: '根级 .mcp.json 开箱接入 Cursor / Claude Code / Antigravity；每次 push 自动触发官方 Linux v4.1.126 核验',
-      caption: 'npm test 9/9 PASS（含实时 stdio MCP）· 19 块真实开源板盲测 19/19 零崩溃 · GitHub Actions 真引擎 CI Run #47797035034 全绿',
+      caption: 'npm test 11/11 PASS（含 TC6 3D 压板 + TC7 浏览器工作台 + MCP）· 19 块实板盲测 PASS · 云端真引擎 CI 导出 Gerber/BOM/CPL',
       bodyHtml: `
         <div class="grid2">
           <div class="term">
-            <div class="term-bar"><span>$ npm test（全部 9 项单元 / E2E / CLI / HIL / 实时 MCP 通过）</span></div>
-            <pre style="font-size:14.2px; line-height:1.42; padding:14px 18px;">${esc(testOut)}</pre>
+            <div class="term-bar"><span>$ npm test（全部 11 项单元 / E2E / 3D压板 / 浏览器包 / MCP 通过）</span></div>
+            <pre style="font-size:13.2px; line-height:1.36; padding:12px 16px;">${esc(testOut)}</pre>
           </div>
           <div class="card">
-            <h2>公开云端真实引擎 CI（Run #47797035034）</h2>
-            <ul style="font-size:19.5px;">
+            <h2>公开云端真实引擎 CI（Run #47821595537）</h2>
+            <ul style="font-size:19px;">
               <li><b>Phase 1 官方 format validate</b>：4/4 板 <code>0 error / 0 warning</code>。</li>
               <li><b>Phase 2 真无头编辑器 open/invoke</b>：
-                <code>boardsCount: 2</code> · TC1 <code>34/34</code> 线 <code>4/4</code> VIA · TC2 <code>223/223</code> 4L 线（<code>L15:37, L16:73</code>）· 原生 DRC <b>4 板 0 违规</b>。</li>
-              <li><b>制造文件核验</b>：实导 <code>.G1/.G2/.GKO</code> Gerber（狗骨双轮廓 <code>40/50×D01</code>）与 <code>.xlsx</code> BOM。</li>
+                <code>boardsCount: 2</code> · TC1 <code>34/34</code> 线 <code>4/4</code> VIA · TC2 <code>223/223</code> 4L 线（<code>L15:37, L16:73</code>）· 原生 DRC <b>4 板 0 违规</b> · <code>errors: []</code>。</li>
+              <li><b>官方制造文件全导出</b>：实导 <code>.G1/.G2/.GKO</code> Gerber（狗骨双轮廓 <code>40/50×D01</code>）、<code>.xlsx</code> BOM 与 <b>SMT CPL</b> 坐标。</li>
               <li><b>19 板开源盲测</b>：7 个 Apache-2.0/MIT 仓 <b>19/19 PASS</b>。</li>
             </ul>
           </div>
@@ -365,33 +365,33 @@ const scenes = [
   },
   {
     name: '07-closing',
-    narration: '总结：G1 至 G5 目标验收全部达标，同时我们诚实标注无实物焊接照片与 2D 定位框边界。仅需 Node 二十，三行命令三分钟内即可完整复现。感谢评审！',
-    caption: 'G1–G5 100% 机验达成 · 诚实标注工程边界 · 仅需 Node.js ≥ 20，三行命令 3 分钟冷启动复现 · #嘉立创EDA AI生态热身赛',
+    narration: '总结：G1 至 G5 目标验收全部达标，支持浏览器五秒零安装体验，也已发布完整验厂 Release 包。仅需 Node 二十，三行命令三分钟内即可完整复现。感谢评审！',
+    caption: 'G1–G5 100% 机验达成 · 5 秒浏览器零安装工作台 · Release v1.0.0 附官方实导 Gerber/BOM/CPL/3D 压板 · #嘉立创EDA AI生态热身赛',
     html: wrapScene({
       stepIdx: 7,
       totalSteps: TOTAL,
-      badge: '07 · 验收汇总、诚实边界与 3 分钟复现',
-      title: 'G1–G5 全绿 · MIT 开源 · 开箱即用',
-      subtitle: '源码：https://github.com/XinOrigin/pogoforge · 在线显微镜：https://xinorigin.github.io/pogoforge/',
-      caption: 'G1–G5 100% 机验达成 · 诚实标注工程边界 · 仅需 Node.js ≥ 20，三行命令 3 分钟冷启动复现 · #嘉立创EDA AI生态热身赛',
+      badge: '07 · 验收汇总、诚实边界与 5 秒体验 / 3 分钟复现',
+      title: 'G1–G5 全绿 · MIT 开源 · 浏览器零安装直用',
+      subtitle: '源码：https://github.com/XinOrigin/pogoforge · 浏览器工作台：https://xinorigin.github.io/pogoforge/',
+      caption: 'G1–G5 100% 机验达成 · 5 秒浏览器零安装工作台 · Release v1.0.0 附官方实导 Gerber/BOM/CPL/3D 压板 · #嘉立创EDA AI生态热身赛',
       bodyHtml: `
         <div class="grid2">
           <div class="card">
             <h2>ACCEPTANCE.md 目标验收（100%）</h2>
-            <ul style="font-size:20px;">
-              <li><b>G1 (20%)</b> 原生 CRDT + R(+θ)·M_y + 槽孔/焊环解析 → <b>PASS</b></li>
+            <ul style="font-size:19.5px;">
+              <li><b>G1 (20%)</b> 原生 CRDT + R(+θ)·M_y + 槽孔/焊环 + .zip 解析 → <b>PASS</b></li>
               <li><b>G2 (25%)</b> 双模式 DFT（禁扎 SMD/槽孔 + 4 根防弯柱）→ <b>PASS</b></li>
-              <li><b>G3 (30%)</b> 真引擎双板 0 DRC + 4L 108/108 + L 形 GKO + Delta-0 → <b>PASS</b></li>
-              <li><b>G4 (15%)</b> CLI Zod / 3-Tool MCP / 严苛 HIL / M-F 压合 BOM → <b>PASS</b></li>
+              <li><b>G3 (30%)</b> 真引擎 0 DRC + 4L 108/108 + L 形 GKO + 3D 水密压板 → <b>PASS</b></li>
+              <li><b>G4 (15%)</b> 零安装网页工作台 / CLI / MCP / 严苛 HIL / M-F BOM → <b>PASS</b></li>
               <li><b>G5 (10%)</b> Apache-2.0 全文 + 19 板盲测 + 真引擎云端 CI → <b>PASS</b></li>
             </ul>
           </div>
           <div class="card">
             <h2>现有限制（诚实说明）与冷启动命令</h2>
-            <ul style="font-size:19.5px;">
+            <ul style="font-size:19px;">
               <li>器件 3D 高度依赖内置封装表 + <code>--heights</code> JSON 覆盖。</li>
-              <li>聚焦文件夹式 <code>.eprj3</code> 与 2D FR4 铣削框（不含 3D STEP 压板导出）。</li>
-              <li>已完成官方 Linux v4.1.126 无头引擎 DRC/Gerber/渲染闭环，暂未附带实体打样焊接照片。</li>
+              <li>支持文件夹式 <code>.eprj3</code>、单 <code>.epcb2</code> 及 <code>.zip</code> 打包工程。</li>
+              <li>已完成官方 Linux v4.1.126 无头引擎 DRC/Gerber/BOM/CPL/渲染闭环及 3D 压板直出，暂未附带实体焊接照片。</li>
             </ul>
             <div class="term" style="margin-top:14px;"><pre style="font-size:19px; padding:12px 16px;">npm ci &amp;&amp; npm test &amp;&amp; npm run demo</pre></div>
           </div>
