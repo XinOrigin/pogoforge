@@ -1,0 +1,45 @@
+name: PogoForge 2.0 CI & Cloud Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  offline-test-and-demo:
+    name: Offline Determinism & E2E (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run demo
+      - run: node scripts/fuzz-corpus.mjs
+      - name: Upload Demo Microscope & 2-Board .eprj3 Artifacts
+        if: matrix.node-version == 22
+        uses: actions/upload-artifact@v4
+        with:
+          name: pogoforge-demo-artifacts
+          path: out/demo/
+
+  cloud-lceda-pro-verify:
+    name: Official JLCEDA Pro Linux CLI Format Verification
+    runs-on: ubuntu-latest
+    needs: offline-test-and-demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: bash scripts/cloud-verify-lceda.sh
