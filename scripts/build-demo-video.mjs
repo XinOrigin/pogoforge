@@ -4,7 +4,7 @@
  * showcasing REAL official EasyEDA/JLCEDA Pro v4.1.126 headless renders at native 1:1 sharpness,
  * live dynamically-timed CLI execution, 4L Gerber (.G1/.G2/.GKO) & 0-violation native DRC proof,
  * interactive SVG microscope, M-F standoff BOM, hardened HIL script, fault injection & MCP/CI verification.
- * Zero zoompan caption clipping; Mandarin voiceover (`Tingting`, easily swappable via docs/VIDEO_VOICEOVER_SCRIPT.md).
+ * Zero zoompan caption clipping; natural neural Mandarin voiceover (`zh-CN-YunxiNeural` via `uvx edge-tts`, swappable via docs/VIDEO_VOICEOVER_SCRIPT.md).
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -175,14 +175,14 @@ const TOTAL = 7;
 const scenes = [
   {
     name: '01-real-renders-hook',
-    narration: '探针工坊 PogoForge：输入嘉立创 EDA 专业版工程，一秒离线编译一比一针床载板与狗骨定位框，已在云端真官方四点一引擎跑通零 DRC 与四层 Gerber 导出。',
+    narration: '大家好，这是探针工坊 PogoForge。只要输入嘉立创 EDA 专业版工程，一秒就能离线编译出 1 比 1 探针载板、真多边形狗骨定位框和三维顶层压板。屏幕上，就是云端真实官方 4.1 引擎实测打开并导出的结果：原生 DRC 零违规，四层 Gerber 和狗骨轮廓一次直出。',
     caption: '实机直出：EasyEDA/JLCEDA Pro v4.1.126 真实无头引擎打开验证 · 原生 5 mil SAFE DRC 0 违规 · 四层 Gerber 与狗骨 GKO 直出',
     html: wrapScene({
       stepIdx: 1,
       totalSteps: TOTAL,
       badge: '01 · 开门见山：官方 v4.1.126 真引擎直出结果',
       title: 'PogoForge（探针工坊）— 1:1 针床治具离线编译器',
-      subtitle: '零运行时 LLM 依赖 · 输入 .eprj3 → 1 秒直出双板载板 + 真多边形狗骨定位框 + 公母铜柱 BOM + Python HIL',
+      subtitle: '零运行时 LLM 依赖 · 输入 .eprj3 / .zip → 1 秒直出双板载板 + 真多边形狗骨定位框 + 3D 压板 + BOM/HIL',
       caption: '实机直出：EasyEDA/JLCEDA Pro v4.1.126 真实无头引擎打开验证 · 原生 5 mil SAFE DRC 0 违规 · 四层 Gerber 与狗骨 GKO 直出',
       bodyHtml: `
         <div class="grid2">
@@ -197,7 +197,7 @@ const scenes = [
         </div>
         <div class="kpi-row">
           <div class="kpi"><div class="k">官方 v4.1.126 原生 DRC</div><div class="v">0 违规（4/4 板）</div></div>
-          <div class="kpi"><div class="k">4L 内层铜线全加载</div><div class="v">223/223 线 · 0 丢过孔</div></div>
+          <div class="kpi"><div class="k">4L 内层铜线全加载</div><div class="v">215/215 线 · 0 丢过孔</div></div>
           <div class="kpi"><div class="k">CAD 落盘镜像残差</div><div class="v">0.000 mm</div></div>
           <div class="kpi"><div class="k">DUT POURED 铺铜锁</div><div class="v">100% LOCKED</div></div>
         </div>
@@ -206,7 +206,7 @@ const scenes = [
   },
   {
     name: '02-tc1-live-and-official',
-    narration: `先看两层板 RA6E2。命令行实测 ${tc1Ms} 毫秒产出双板工程：自动拒扎 SMD 焊脚与 USB 槽孔负焊环，九比九全通，正五伏经地线隔离，官方导出 GKO 含完整四处圆弧狗骨。`,
+    narration: `先看两层板 RA6E2。命令行实测 ${tc1Ms} 毫秒，就直接产出了双板工程。它会自动拒绝 SMD 焊脚和 USB 外壳槽孔的负焊环，9 根探针 100% 布通，正 5 伏和 SWD 用地线物理隔离，同时生成刷机命令，官方导出的 GKO 带有完整四处圆弧狗骨。`,
     caption: `TC1 实机运行（实测 ${tc1Ms} ms）：拒绝 USB1.14 槽孔负焊环 · 9/9 全通 · GND 防过压隔离 · 官方 v4.1.126 载板与狗骨框双板 0 DRC`,
     html: wrapScene({
       stepIdx: 2,
@@ -243,19 +243,19 @@ const scenes = [
   },
   {
     name: '03-tc2-4l-real-engine',
-    narration: '挑战五点五兆四层 L 形异形板 CyberTrack A4。一百零八针百分百布通、自动落位四根防弯支撑柱与高压隔离；官方内核全量加载两百二十三条四层线、导出 G1 G2 内层与 L 形五狗骨 GKO，零违规。',
-    caption: 'TC2 4L 异形板真引擎铁证：108/108 全通 · 4 根防弯支撑柱 SP1–SP4 · 223/223 线含 L15/L16 导出 .G1/.G2 · L 形 5 狗骨 .GKO 50×D01',
+    narration: '接着看五点五兆的四层 L 形异形板 CyberTrack A4。108 根探针全部布通，自动落位 4 根防弯支撑柱，并完成多边高压隔离。官方内核完整加载全部 215 条四层走线，实出 G1、G2 内层 Gerber 和 5 处凸角狗骨的 L 形 GKO，原生 5 mil 安全规则 DRC 零违规。',
+    caption: 'TC2 4L 异形板真引擎铁证：108/108 全通 · 4 根防弯支撑柱 SP1–SP4 · 215/215 线含 L15/L16 导出 .G1/.G2 · L 形 5 狗骨 .GKO 50×D01',
     html: wrapScene({
       stepIdx: 3,
       totalSteps: TOTAL,
       badge: '03 · TC2 四层 108 针 + 真实 L 形 5 狗骨（官方 v4.1.126 实测）',
       title: 'CyberTrack-A4（5.5MB 4L L 形板）：四层全加载 + 0 原生 DRC',
       subtitle: '原生 layerType:"SIGNAL" + 5 mil SAFE 规则 + BOARD config：官方导出 Gerber_InnerLayer1.G1 / .G2 与 L 形 .GKO',
-      caption: 'TC2 4L 异形板真引擎铁证：108/108 全通 · 4 根防弯支撑柱 SP1–SP4 · 223/223 线含 L15/L16 导出 .G1/.G2 · L 形 5 狗骨 .GKO 50×D01',
+      caption: 'TC2 4L 异形板真引擎铁证：108/108 全通 · 4 根防弯支撑柱 SP1–SP4 · 215/215 线含 L15/L16 导出 .G1/.G2 · L 形 5 狗骨 .GKO 50×D01',
       bodyHtml: `
         <div class="grid2">
           <div class="render-card">
-            <div class="render-hdr"><span>官方渲染：4L 载板（红 L1:88 · 蓝 L2:25 · 黄 L15:37 · 绿 L16:73）</span><span class="pill-ok">DRC 0</span></div>
+            <div class="render-hdr"><span>官方渲染：4L 载板（红 L1:88 · 蓝 L2:24 · 黄 L15:37 · 绿 L16:66）</span><span class="pill-ok">DRC 0</span></div>
             <img class="render-img" src="data:image/png;base64,${offTc2Carrier}"/>
           </div>
           <div class="render-card">
@@ -274,19 +274,19 @@ const scenes = [
   },
   {
     name: '04-microscope-bom-hil',
-    narration: '同步交付零安装纯浏览器工作台与水密三维顶层压板。打开网页即可拖入自己的电路板零点五秒生成互动显微镜、激光切割 DXF、三维打印 STL、公母铜柱 BOM 与防绕过 Python 脚本。',
-    caption: '零安装纯浏览器工作台（GitHub Pages · 134KB 离线）+ 顶层压板 DXF/水密 STL + M-F 铜柱 BOM + 严苛 HIL（拒 NaN/0V）',
+    narration: '我们还同步交付了零安装纯浏览器工作台和水密三维顶层压板。打开网页，拖入你自己的电路板，半秒就能离线生成交互显微镜、激光切割 DXF、三维打印 STL、工作高度平齐的公母铜柱 BOM，以及严防绕过的 Python 测试脚本。',
+    caption: '零安装纯浏览器工作台（GitHub Pages · 135KB 离线）+ 顶层压板 DXF/水密 STL + M-F 铜柱 BOM + 严苛 HIL（拒 NaN/0V）',
     html: wrapScene({
       stepIdx: 4,
       totalSteps: TOTAL,
       badge: '04 · 零安装浏览器工作台 · 3D 水密压板 CAD · 严苛 HIL',
       title: '全栈三明治闭环：5 秒网页直用 + DXF/STL 压板 + 压合 BOM',
       subtitle: '打开 https://xinorigin.github.io/pogoforge/ 拖入 .epcb2/.zip 即可本地离线下载 11 项完整交付物（永不上传）',
-      caption: '零安装纯浏览器工作台（GitHub Pages · 134KB 离线）+ 顶层压板 DXF/水密 STL + M-F 铜柱 BOM + 严苛 HIL（拒 NaN/0V）',
+      caption: '零安装纯浏览器工作台（GitHub Pages · 135KB 离线）+ 顶层压板 DXF/水密 STL + M-F 铜柱 BOM + 严苛 HIL（拒 NaN/0V）',
       bodyHtml: `
         <div class="grid-split" style="height:100%; max-height:690px; align-items:stretch;">
           <div class="render-card" style="padding:10px; justify-content:space-between;">
-            <div class="render-hdr"><span>零 Chrome 交互式显微镜 + 在线拖放工作台（134 KB 纯前端）</span><span class="pill-ok">GitHub Pages Live</span></div>
+            <div class="render-hdr"><span>零 Chrome 交互式显微镜 + 在线拖放工作台（135 KB 纯前端）</span><span class="pill-ok">GitHub Pages Live</span></div>
             <img style="width:100%; height:620px; object-fit:contain; border-radius:8px; background:#070c16;" src="data:image/png;base64,${microTc2}"/>
           </div>
           <div style="display:flex; flex-direction:column; gap:12px; min-height:0; justify-content:space-between;">
@@ -295,7 +295,7 @@ const scenes = [
               <pre style="font-size:13.2px; line-height:1.38; padding:12px 16px;">${esc(bomTc2Lines)}</pre>
             </div>
             <div class="card" style="padding:14px 18px;">
-              <h2 style="font-size:21px; margin-bottom:6px;">机电三明治 + 严苛 HIL 护栏（TC6 / TC7 全覆盖）</h2>
+              <h2 style="font-size:21px; margin-bottom:6px;">机电三明治 + 严苛 HIL 护栏（TC6–TC8 全覆盖）</h2>
               <ul style="font-size:17.2px; line-height:1.45;">
                 <li><b>顶层压板直出</b>：<code>top_press_plate.dxf</code>（R12 激光切）+ 水密流形 <code>.stl</code>（<code>openEdges=0</code>）+ <code>.scad</code>。</li>
                 <li><b>防绕过 HIL</b>：默认上电 <b>0.0 V 死轨 / NaN / 缺连续性必 FAIL</b>，支持 <code>--unpowered</code> 预检。</li>
@@ -309,7 +309,7 @@ const scenes = [
   },
   {
     name: '05-faults-bounds-delta0',
-    narration: '安全与容错实测：注入焊盘短路、过孔碰撞、非法层号与缺清单后，门禁精准拦截并闭环归零；畸形文件和非法参数返回退出码三，可选过孔开窗满足零新增错误与铺铜哈希锁定。',
+    narration: '再看容错与安全门禁。故意注入焊盘短路、过孔碰撞、非法层号和缺失清单后，验证器全部精准拦截，并在重铸后闭环归零。面对畸形文件和非法参数，稳定返回退出码 3 零崩溃；可选过孔开窗满足零新增错误，原板铺铜哈希完全锁定。',
     caption: 'TC3 注入故障全拦截→重铸归零 · TC4 畸形/非法参数退出码 3 零崩溃 · --patch-dut Delta-0 门禁（deltaErrors=0）',
     html: wrapScene({
       stepIdx: 5,
@@ -334,27 +334,27 @@ const scenes = [
   },
   {
     name: '06-cloud-ci-mcp-fuzz',
-    narration: '自动化验证方面，本地十一项单测含三维压板流形、浏览器同源打包与实时 stdio MCP 全绿，七仓十九块真实开源板盲测零崩溃；云端 CI 实测通过真官方四点一引擎 DRC、Gerber 与 CPL 导出。',
-    caption: 'npm test 11/11 PASS（含 TC6 3D 压板 + TC7 浏览器工作台 + MCP）· 19 块实板盲测 PASS · 云端真引擎 CI 导出 Gerber/BOM/CPL',
+    narration: '自动化验证方面，本地 12 项单测涵盖三维压板流形、浏览器同源打包、硬件栈叠回归以及实时 stdio MCP，全部绿灯通过；7 个开源仓 19 块实板盲测零崩溃。每次推送，云端 CI 都会自动调起真实官方 4.1 引擎，核验双板、DRC、Gerber 与 CPL 坐标导出。',
+    caption: 'npm test 12/12 PASS（TC1–TC8 全绿含 3D 压板 / 浏览器 / 硬件回归 / MCP）· 19 块实板盲测 PASS · 云端真引擎 CI 导出 Gerber/BOM/CPL',
     html: wrapScene({
       stepIdx: 6,
       totalSteps: TOTAL,
-      badge: '06 · 云端真引擎 CI · 11/11 单测 · 实时 MCP · 19 板盲测',
+      badge: '06 · 云端真引擎 CI · 12/12 单测 · 实时 MCP · 19 板盲测',
       title: '全链路公开可复验：CLI · 网页工作台 · MCP · 云端真实内核',
       subtitle: '根级 .mcp.json 开箱接入 Cursor / Claude Code / Antigravity；每次 push 自动触发官方 Linux v4.1.126 核验',
-      caption: 'npm test 11/11 PASS（含 TC6 3D 压板 + TC7 浏览器工作台 + MCP）· 19 块实板盲测 PASS · 云端真引擎 CI 导出 Gerber/BOM/CPL',
+      caption: 'npm test 12/12 PASS（TC1–TC8 全绿含 3D 压板 / 浏览器 / 硬件回归 / MCP）· 19 块实板盲测 PASS · 云端真引擎 CI 导出 Gerber/BOM/CPL',
       bodyHtml: `
         <div class="grid2">
           <div class="term">
-            <div class="term-bar"><span>$ npm test（全部 11 项单元 / E2E / 3D压板 / 浏览器包 / MCP 通过）</span></div>
-            <pre style="font-size:13.2px; line-height:1.36; padding:12px 16px;">${esc(testOut)}</pre>
+            <div class="term-bar"><span>$ npm test（全部 12 项单元 / E2E / 3D压板 / 浏览器包 / 硬件回归 / MCP 通过）</span></div>
+            <pre style="font-size:12.4px; line-height:1.30; padding:10px 14px;">${esc(testOut)}</pre>
           </div>
           <div class="card">
-            <h2>公开云端真实引擎 CI（Run #47821595537）</h2>
+            <h2>公开云端真实引擎 CI（Run #47827097399）</h2>
             <ul style="font-size:19px;">
               <li><b>Phase 1 官方 format validate</b>：4/4 板 <code>0 error / 0 warning</code>。</li>
               <li><b>Phase 2 真无头编辑器 open/invoke</b>：
-                <code>boardsCount: 2</code> · TC1 <code>34/34</code> 线 <code>4/4</code> VIA · TC2 <code>223/223</code> 4L 线（<code>L15:37, L16:73</code>）· 原生 DRC <b>4 板 0 违规</b> · <code>errors: []</code>。</li>
+                <code>boardsCount: 2</code> · TC1 <code>34/34</code> 线 <code>4/4</code> VIA · TC2 <code>215/215</code> 4L 线（<code>L15:37, L16:66</code>）· 原生 DRC <b>4 板 0 违规</b> · <code>errors: []</code>。</li>
               <li><b>官方制造文件全导出</b>：实导 <code>.G1/.G2/.GKO</code> Gerber（狗骨双轮廓 <code>40/50×D01</code>）、<code>.xlsx</code> BOM 与 <b>SMT CPL</b> 坐标。</li>
               <li><b>19 板开源盲测</b>：7 个 Apache-2.0/MIT 仓 <b>19/19 PASS</b>。</li>
             </ul>
@@ -365,7 +365,7 @@ const scenes = [
   },
   {
     name: '07-closing',
-    narration: '总结：G1 至 G5 目标验收全部达标，支持浏览器五秒零安装体验，也已发布完整验厂 Release 包。仅需 Node 二十，三行命令三分钟内即可完整复现。感谢评审！',
+    narration: '最后总结一下：G1 到 G5 验收目标已经 100% 达标，支持浏览器 5 秒零安装直用，也同步发布了附带官方 Gerber、BOM、CPL 与三维压板的 Release v1.0.0。只需要 Node 20，三行命令三分钟内就能完整复现。感谢各位评审！',
     caption: 'G1–G5 100% 机验达成 · 5 秒浏览器零安装工作台 · Release v1.0.0 附官方实导 Gerber/BOM/CPL/3D 压板 · #嘉立创EDA AI生态热身赛',
     html: wrapScene({
       stepIdx: 7,
@@ -401,7 +401,9 @@ const scenes = [
   },
 ];
 
-console.log(`[Video] Rendering ${scenes.length} crisp 1920x1080 scenes (target <=90s)...`);
+const TTS_VOICE = process.env.POGOFORGE_TTS_VOICE || 'zh-CN-YunxiNeural';
+const TTS_RATE = process.env.POGOFORGE_TTS_RATE || '+12%';
+console.log(`[Video] Rendering ${scenes.length} crisp 1920x1080 scenes with neural voice ${TTS_VOICE} (${TTS_RATE})...`);
 const segmentPaths = [];
 let totalDur = 0;
 
@@ -409,6 +411,7 @@ for (let i = 0; i < scenes.length; i++) {
   const s = scenes[i];
   const htmlPath = path.join(tmpDir, `${s.name}.html`);
   const pngPath = path.join(tmpDir, `${s.name}.png`);
+  const rawAudioPath = path.join(tmpDir, `${s.name}.mp3`);
   const aiffPath = path.join(tmpDir, `${s.name}.aiff`);
   const wavPath = path.join(tmpDir, `${s.name}.wav`);
   const segMp4 = path.join(tmpDir, `${s.name}.mp4`);
@@ -426,16 +429,29 @@ for (let i = 0; i < scenes.length; i++) {
     { stdio: 'ignore' },
   );
 
-  // Crisp Mandarin TTS at lively 218 wpm (easily replaceable via docs/VIDEO_VOICEOVER_SCRIPT.md)
-  execFileSync('say', ['-v', 'Tingting', '-r', '218', '-o', aiffPath, s.narration], { stdio: 'ignore' });
+  // Neural Mandarin TTS via uvx edge-tts (default: zh-CN-YunxiNeural), with offline macOS fallback
+  let audioInput = rawAudioPath;
+  try {
+    execFileSync(
+      'uvx',
+      ['edge-tts', '--voice', TTS_VOICE, `--rate=${TTS_RATE}`, '--text', s.narration, '--write-media', rawAudioPath],
+      { stdio: 'ignore', timeout: 30000 },
+    );
+  } catch {
+    console.warn(`[Video] uvx edge-tts unavailable for ${s.name}, falling back to macOS Tingting`);
+    execFileSync('say', ['-v', 'Tingting', '-r', '218', '-o', aiffPath, s.narration], { stdio: 'ignore' });
+    audioInput = aiffPath;
+  }
+
+  // Broadcast vocal mastering: remove sub-80Hz rumble, gentle warmth, -16 LUFS loudness normalization, clean pause pad
   execFileSync(
     'ffmpeg',
     [
       '-y',
       '-i',
-      aiffPath,
+      audioInput,
       '-af',
-      'apad=pad_dur=0.45,aresample=48000',
+      'highpass=f=80,acompressor=threshold=-18dB:ratio=2.4:attack=15:release=120,loudnorm=I=-16:TP=-1.5:LRA=11,apad=pad_dur=0.45,aresample=48000',
       '-ac',
       '2',
       '-ar',
@@ -481,7 +497,7 @@ for (let i = 0; i < scenes.length; i++) {
       '-c:a',
       'aac',
       '-b:a',
-      '128k',
+      '192k',
       '-shortest',
       segMp4,
     ],
@@ -519,7 +535,7 @@ execFileSync(
     '-c:a',
     'aac',
     '-b:a',
-    '128k',
+    '192k',
     '-movflags',
     '+faststart',
     OUT_MP4,
