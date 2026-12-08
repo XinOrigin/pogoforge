@@ -20,7 +20,7 @@
 Open **[`https://xinorigin.github.io/pogoforge/`](https://xinorigin.github.io/pogoforge/)** — **0 clicks, <0.5s instant 3D exploded electromechanical sandwich simulation** (zero Node.js, zero Three.js/CDN, zero server upload):
 - **Interactive 3D clamping kinematics (`docs/app/viewer-3d.js`)**: scrub `0% Clamped ↔ 100% Exploded` to inspect the 2L/4L Carrier PCB, gold spring pogo-pin compression travel & force readout, translucent `1.2 mm` FR4 dogbone cradle (`0.4 mm` DUT proudness), true-polygon DUT with 3D components, and live watertight `top_press_plate.stl` (`464` triangles).
 - **Drag-and-drop folders/archives + crash-proofing**: supports `.epcb2`, recursive `.eprj3` folders, `.zip`/`.epro2`, Layer 11 `LINE/ARC` outline stitching, multi-PCB selection, bilingual legacy `.epro` guidance, and 1-click recovery buttons for tented/SMD-only boards.
-- **Zoomable 2D microscope + 1-click 11-file ZIP export** (also ships as a `68.1 KB` native JLCEDA Pro `.eext` extension!).
+- **Zoomable 2D microscope + 1-click 11-file ZIP export** (also ships as a `70.1 KB` native JLCEDA Pro `.eext` extension!).
 - **One-click live deep links**:
   - 👉 **[`https://xinorigin.github.io/pogoforge/?demo=ra6e2`](https://xinorigin.github.io/pogoforge/?demo=ra6e2)** (`RA6E2` 2L Bring-Up Jig, `P75`, `9/9` routed)
   - 👉 **[`https://xinorigin.github.io/pogoforge/?demo=cybertrack`](https://xinorigin.github.io/pogoforge/?demo=cybertrack)** (`CyberTrack-A4` 4L L-shaped 108-pin ICT Fixture, `P50`, `108/108` routed)
@@ -74,7 +74,7 @@ flowchart LR
   D --> E["2L/4L Escape Router<br/>(Bringup/ICT HV Isolation + 45° Detour + 4L A* Via Halo)"]
   E --> F["3-Layer Electromechanical Emitter<br/>(2-Board .eprj3 Carrier+Dogbone + Press-Plate .dxf/.stl/.scad)"]
   F --> G["Round-Trip Dual-Gate & Topology Verify<br/>(MIT validate-source.js + 6-Check 2D DRC + V-E+F=2-2g Watertight STL)"]
-  G --> H["Deliverables: 134KB Offline Browser Workbench · 11-File ZIP · CLI · MCP · Skill"]
+  G --> H["Deliverables: 180KB Offline Browser Workbench · 11-File ZIP · CLI · MCP · Skill"]
   G -. "Cloud Real-Engine CI" .-> I["EasyEDA / JLCEDA Pro v4.1.126 Linux Headless Engine<br/>(format validate + open/invoke Native DRC 0 + Gerber GKO/G1/G2 + PNGs)"]
 ```
 
@@ -93,7 +93,7 @@ git clone https://github.com/XinOrigin/pogoforge.git
 cd pogoforge
 npm ci
 npm run build:web  # Builds the pure-browser offline core docs/app/pogoforge-web.js
-npm run build:eext # Packages the native JLCEDA Pro extension dist/pogoforge-lceda-extension.eext (68.1 KB)
+npm run build:eext # Packages the native JLCEDA Pro extension dist/pogoforge-lceda-extension.eext (70.1 KB)
 npm test           # Builds TS & runs all 17 unit / parser LINE-ARC / E2E / 3D CAD / .eext / live MCP tests (TC1–TC9)
 npm run demo      # Reproduces TC1–TC4 + 3-layer CAD (.eprj3 + .dxf/.stl/.scad) + Python HIL + microscope (~4s)
 ```
@@ -126,9 +126,9 @@ All bundled real hardware fixtures carry verbatim permissive licenses ([`fixture
 | **TC4** | Malformed `.epcb2` (`fixtures/malformed-sample.epcb2`) + bad CLI flags (`--pogo P999`, `--profile=bogus`, `--untent-vias=true`, invalid `--heights`, 0-probe board) | `node dist/cli/index.js plan fixtures/malformed-sample.epcb2 --json` | Deterministic exit `3` with structured JSON (`FATAL_INPUT_ERROR` / `CLI_VALIDATION_ERROR`, zero uncaught crashes); 0-probe board reports `0%` coverage. |
 | **TC5** | Live `stdio` MCP (`StdioClientTransport` -> `dist/mcp/server.js`) | `node --test tests/mcp.test.mjs` | Annotated `dft_plan` / `dft_forge` / `dft_verify` (`readOnlyHint`), compact JSON, `bringup` + `ict`, auto-derived `minPitchMm`, and `isError: true` error handling. |
 | **TC6** | Watertight manifold 3D top press-plate CAD (`.dxf` / `.stl` / `.scad`) on TC1 (`3.0 mm`) & TC2 (`4.0 mm`) | `node --test tests/press-plate-web.test.mjs` | Verifies R12 `AC1009` DXF (4× Ø3.4 mm `MH1..MH4` `CIRCLE` entities + `RELIEF_WINDOW` layer), **watertight manifold STL** (`openEdges === 0`, `manifold: true`, exact `V-E+F = 2-2g` topology, zero `NaN`/`Infinity`, positive volume, exact facet count), and parametric OpenSCAD (`linear_extrude` + `MH1..MH4`) at `3.0 mm` (TC1) & `4.0 mm` (TC2). |
-| **TC7** | Direct `.zip` input (`docs/samples/ra6e2.zip`, `cybertrack-a4.zip`) + minified `135 KB` browser bundle (`docs/app/pogoforge-web.js`) parity & 11-file ZIP export | `node --test tests/press-plate-web.test.mjs` | CLI & SDK load `.zip` directly (`9/9` routed); minified browser bundle compiles `RA6E2` (`9/9`) & `CyberTrack-A4` (`4L`, `108/108`, `SP1–SP4`, `HV-Logic: false`, `0.000 mm` residual, `0` errors, watertight STL) in-memory; `buildFixtureZipBytes()` packs and verifies all **11 deliverables**. |
+| **TC7** | Direct `.zip` input (`docs/samples/ra6e2.zip`, `cybertrack-a4.zip`) + minified `180 KB` browser bundle (`docs/app/pogoforge-web.js`) parity & 11-file ZIP export | `node --test tests/press-plate-web.test.mjs` | CLI & SDK load `.zip` directly (`9/9` routed); minified browser bundle compiles `RA6E2` (`9/9`) & `CyberTrack-A4` (`4L`, `108/108`, `SP1–SP4`, `HV-Logic: false`, `0.000 mm` residual, `0` errors, watertight STL) in-memory; `buildFixtureZipBytes()` packs and verifies all **11 deliverables**. |
 | **TC8** | Hardware stackup, skewed multi-edge sizing (`allowSmdPads=true`), dual-side projection collision guard & underside M3 screw-head courtyard | `node --test tests/press-plate-web.test.mjs` | Pre-buckets skewed 110-pin edges before carrier sizing (`0` `MH1..MH4` collisions); dual-side mode guards carrier-XY overlap; enforces `>= 3.71 mm` P50 screw courtyard on `SP1–SP4`, `1.2 mm` FR4 cradle (`0.4 mm` DUT clamping proudness), and procurable integer M-F standoffs + `DIN988-M3x0.5mm-SHIM`. |
-| **TC9** | 3D 5-layer scene payload, native JLCEDA Pro `.eext` extension, Layer 11 `LINE/ARC` outline stitching & `verify --eda-drc` fallback | `node --test tests/press-plate-web.test.mjs tests/format.test.mjs` | Verifies `scene3d` L-shaped outline + dogbone cavity + raw STL mesh, builds & validates `68.1 KB` native `.eext` extension (`extension.json` + pure-JS bundle), stitches `LINE/ARC` outlines accurately, shows bilingual legacy `.epro` guidance, and runs `verify --eda-drc` with graceful offline degradation. |
+| **TC9** | 3D 5-layer scene payload, native JLCEDA Pro `.eext` extension, Layer 11 `LINE/ARC` outline stitching & `verify --eda-drc` fallback | `node --test tests/press-plate-web.test.mjs tests/format.test.mjs` | Verifies `scene3d` L-shaped outline + dogbone cavity + raw STL mesh, builds & validates `70.1 KB` native `.eext` extension (`extension.json` + pure-JS bundle), stitches `LINE/ARC` outlines accurately, shows bilingual legacy `.epro` guidance, and runs `verify --eda-drc` with graceful offline degradation. |
 
 ### Corpus Fuzz Testing, Native `.eext` Extension & Cloud Official Real-Engine CI
 - **Local & Remote Fuzzing**: `node scripts/fuzz-corpus.mjs` (5/5 bundled `.epcb2`) and `--fetch-remote` (19/19 real Apache-2.0/MIT `.epcb2` boards across 7 GitHub repos: `0` crashes, `0` DRC errors, `0.000 mm` residual).

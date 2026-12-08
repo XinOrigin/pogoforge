@@ -80,7 +80,7 @@ flowchart LR
   D --> E["2L/4L 逃逸布线器<br/>(Bringup/ICT高压隔离 + 45°河道 + 4L A*过孔净空光环)"]
   E --> F["3层机电治具合成器<br/>(双板 .eprj3 载板+狗骨框 + 水密3D压板 .dxf/.stl/.scad)"]
   F --> G["落盘/内存重读双门禁 & Delta-0 校验<br/>(MIT validate-source.js + 6项2D DRC + V-E+F=2-2g 水密自检)"]
-  G --> H["交付面: 134KB离线浏览器工作台 · 11文件ZIP · CLI · MCP · Skill"]
+  G --> H["交付面: 180KB离线浏览器工作台 · 11文件ZIP · CLI · MCP · Skill"]
   G -. "云端真实引擎 CI" .-> I["EasyEDA / JLCEDA Pro v4.1.126 Linux 无头内核<br/>(format validate + open/invoke 原生DRC 0违规 + Gerber GKO/G1/G2 + PNG渲染)"]
 ```
 
@@ -99,7 +99,7 @@ git clone https://github.com/XinOrigin/pogoforge.git
 cd pogoforge
 npm ci
 npm run build:web  # 构建纯前端离线同源内核 docs/app/pogoforge-web.js
-npm run build:eext # 打包嘉立创 EDA 专业版原生插件 dist/pogoforge-lceda-extension.eext (68.1 KB)
+npm run build:eext # 打包嘉立创 EDA 专业版原生插件 dist/pogoforge-lceda-extension.eext (70.1 KB)
 npm test           # 编译 TypeScript 并运行全部 17 项单元 / E2E / 3D压板 / ZIP浏览器同源 / 硬件回归 / .eext / 实时 MCP 测试（TC1–TC9）
 npm run demo      # 一键复现参赛验收案例并产出 3 层治具（双板 .eprj3 + 压板 CAD + 显微镜，~4s）
 ```
@@ -145,9 +145,9 @@ python3 out/ra6e2-jig/fixture_test.py --probe-csv measured.csv [--unpowered]
 | **TC4（异常输入与参数边界）** | 自包含畸形文件 [`fixtures/malformed-sample.epcb2`](fixtures/malformed-sample.epcb2) + 非法参数（`--pogo P999` / `--profile=bogus` / 布尔等号 / 非法 `--heights` JSON / 0 探针空板） | `node dist/cli/index.js plan fixtures/malformed-sample.epcb2 --json` | 零未捕获堆栈崩溃，确定性退出码 **`3`**，返回结构化 `FATAL_INPUT_ERROR` / `CLI_VALIDATION_ERROR`；0 探针板诚实汇报 `0%` 覆盖率。 |
 | **TC5（实时 MCP 闭环）** | 通过 `StdioClientTransport` 直连 `dist/mcp/server.js` | `node --test tests/mcp.test.mjs` | 暴露带 `readOnlyHint` 注解的 `dft_plan` / `dft_forge` / `dft_verify` 紧凑 JSON 工具，实跑 `bringup` + `ict` + 免手填 `minPitchMm` 验收 + `isError: true` 畸形容错。 |
 | **TC6（水密 3D 顶层压板 CAD）** | `fixtures/ra6e2`（`3.0 mm`）& `fixtures/cybertrack-a4`（`4.0 mm`）顶层压板 `.dxf`/`.stl`/`.scad` 生成与拓扑核验 | `node --test tests/press-plate-web.test.mjs` | 校验通用 R12 `AC1009` DXF（含 4× Ø3.4 mm `MH1..MH4` 圆孔实体与 `RELIEF_WINDOW` 层）、**水密流形 STL**（`openEdges === 0`、`manifold: true`、严格 `V-E+F = 2-2g` 拓扑、零 `NaN`/`Infinity`、正体积、三角面数精准一致）及参数化 OpenSCAD（`linear_extrude` + `MH1..MH4`），TC1 实出 `3.0 mm`、TC2 实出 `4.0 mm`。 |
-| **TC7（`.zip` 直读 + 浏览器同源包）** | `docs/samples/ra6e2.zip` & `docs/samples/cybertrack-a4.zip` 经 Node CLI/SDK 与 `135 KB` 压缩浏览器包 `docs/app/pogoforge-web.js` 全链路编译打包 | `node --test tests/press-plate-web.test.mjs` | Node SDK/CLI 直读 `.zip` 达成 `9/9` 全通；压缩版 `docs/app/pogoforge-web.js` 内存中跑通 `RA6E2`（`9/9`）与 `CyberTrack-A4`（4L `108/108`、`SP1–SP4`、`HV-Logic: false`、`0.000 mm` 残差、`0` 错、水密压板）；`buildFixtureZipBytes()` 输出并校验全部 **11 个完整交付文件**。 |
+| **TC7（`.zip` 直读 + 浏览器同源包）** | `docs/samples/ra6e2.zip` & `docs/samples/cybertrack-a4.zip` 经 Node CLI/SDK 与 `180 KB` 压缩浏览器包 `docs/app/pogoforge-web.js` 全链路编译打包 | `node --test tests/press-plate-web.test.mjs` | Node SDK/CLI 直读 `.zip` 达成 `9/9` 全通；压缩版 `docs/app/pogoforge-web.js` 内存中跑通 `RA6E2`（`9/9`）与 `CyberTrack-A4`（4L `108/108`、`SP1–SP4`、`HV-Logic: false`、`0.000 mm` 残差、`0` 错、水密压板）；`buildFixtureZipBytes()` 输出并校验全部 **11 个完整交付文件**。 |
 | **TC8（硬件栈叠与边界回归）** | `CyberTrack-A4`（`allowSmdPads=true` 偏置多边 + `dual` 双面）& `RA6E2`（`dual + smd`）+ `SP1–SP4` 螺钉头净空与 `1.2mm` 防压空栈叠 | `node --test tests/press-plate-web.test.mjs` | 偏置多边 110 针动态扩板零 `MH1..MH4` 溢出；双面 `dual` 模式防载板投影碰撞；`SP1–SP4` 与探针间距 `≥ 3.71 mm`；`1.2mm FR4` 定位框与标准整数铜柱+`0.5mm` 垫片分渠道可直购 BOM，`0` 违规全绿。 |
-| **TC9（3D 仿真、原生 `.eext` 与 `--eda-drc`）** | `CyberTrack-A4` 3D 五层几何载荷 + 嘉立创专业版原生 `.eext` 插件构建 + `verify --eda-drc` 桌面桥接 + Layer 11 `LINE/ARC` 拼环 | `node --test tests/press-plate-web.test.mjs tests/format.test.mjs` | 验证浏览器内核输出完整 3D L 形多边形、狗骨腔与水密 STL 载荷；打包并校验 `68.1 KB` 原生 `.eext`（含 `extension.json` PCB 顶栏菜单 + 纯前端内核）；`LINE/ARC` 拼环闭环精确还原板框、旧版 `.epro` 给出中英转换提示、`verify --eda-drc` 无桌面端优雅降级。 |
+| **TC9（3D 仿真、原生 `.eext` 与 `--eda-drc`）** | `CyberTrack-A4` 3D 五层几何载荷 + 嘉立创专业版原生 `.eext` 插件构建 + `verify --eda-drc` 桌面桥接 + Layer 11 `LINE/ARC` 拼环 | `node --test tests/press-plate-web.test.mjs tests/format.test.mjs` | 验证浏览器内核输出完整 3D L 形多边形、狗骨腔与水密 STL 载荷；打包并校验 `70.1 KB` 原生 `.eext`（含 `extension.json` PCB 顶栏菜单 + 纯前端内核）；`LINE/ARC` 拼环闭环精确还原板框、旧版 `.epro` 给出中英转换提示、`verify --eda-drc` 无桌面端优雅降级。 |
 
 ### 多板模糊测试（Zero-Crash 实测）
 
@@ -174,7 +174,7 @@ python3 out/ra6e2-jig/fixture_test.py --probe-csv measured.csv [--unpowered]
 ```
 
 ### 2. 嘉立创 EDA 专业版原生扩展（`.eext`）与本地桌面 `--eda-drc` 桥接
-- **原生编辑器扩展**：运行 `npm run build:eext`（或从 [Releases](https://github.com/XinOrigin/pogoforge/releases) 下载 `pogoforge-lceda-extension.eext`，`68.1 KB`），在嘉立创 EDA 专业版「设置 → 扩展管理器 → 导入扩展」即可在顶部 **`PogoForge 探针工坊`** 菜单一键编译当前 PCB 为 3 层治具 ZIP 或打开 3D 工作台（详见 [`extension/README.md`](extension/README.md)）。
+- **原生编辑器扩展**：运行 `npm run build:eext`（或从 [Releases](https://github.com/XinOrigin/pogoforge/releases) 下载 `pogoforge-lceda-extension.eext`，`70.1 KB`），在嘉立创 EDA 专业版「设置 → 扩展管理器 → 导入扩展」即可在顶部 **`PogoForge 探针工坊`** 菜单一键编译当前 PCB 为 3 层治具 ZIP 或打开 3D 工作台（详见 [`extension/README.md`](extension/README.md)）。
 - **本地桌面真引擎 DRC 桥接**：若本机安装了 `lceda-pro` / `easyeda-pro` v4.1+，运行 `node dist/cli/index.js verify out/ra6e2-jig --eda-drc` 将自动调用无头官方引擎执行原生 `eda.pcb_Drc.checkDetailed()`，未安装时自动优雅降级为纯离线双门禁。
 
 ### 3. 开箱即用 Agent Skill

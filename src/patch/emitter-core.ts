@@ -156,8 +156,31 @@ function makePadPayload(opts: {
     spokeSpace: null,
     spokeWidth: null,
     spokeAngle: null,
+    unusedInnerLayers: [],
     padLen: 0,
   };
+}
+
+function appendFootprintStandardLayers(
+  lines: Array<{ outer: CrdtEnvelope; inner: Record<string, unknown> | null }>,
+  startTicket: number,
+): number {
+  let tk = startTicket;
+  lines.push(makeLayerRec(tk++, LAYER.TOP, 'TOP', 'Top Layer', '#ff0000', '#7f0000'));
+  lines.push(makeLayerRec(tk++, LAYER.BOTTOM, 'BOTTOM', 'Bottom Layer', '#0000ff', '#00007f'));
+  lines.push(makeLayerRec(tk++, LAYER.TOP_SILK, 'TOP_SILK', 'Top Silkscreen Layer', '#ffcc00', '#7f6600'));
+  lines.push(makeLayerRec(tk++, LAYER.BOTTOM_SILK, 'BOT_SILK', 'Bottom Silkscreen Layer', '#66cc33', '#336619'));
+  lines.push(makeLayerRec(tk++, LAYER.TOP_SOLDER_MASK, 'TOP_SOLDER_MASK', 'Top Solder Mask Layer', '#800080', '#400040'));
+  lines.push(makeLayerRec(tk++, LAYER.BOTTOM_SOLDER_MASK, 'BOT_SOLDER_MASK', 'Bottom Solder Mask Layer', '#aa00ff', '#55007f'));
+  lines.push(makeLayerRec(tk++, LAYER.TOP_PASTE, 'TOP_PASTE_MASK', 'Top Paste Mask Layer', '#808080', '#404040'));
+  lines.push(makeLayerRec(tk++, LAYER.BOTTOM_PASTE, 'BOT_PASTE_MASK', 'Bottom Paste Mask Layer', '#800000', '#400000'));
+  lines.push(makeLayerRec(tk++, LAYER.TOP_ASSEMBLY, 'TOP_ASSEMBLY', 'Top Assembly Layer', '#33cc99', '#19664c'));
+  lines.push(makeLayerRec(tk++, LAYER.BOTTOM_ASSEMBLY, 'BOT_ASSEMBLY', 'Bottom Assembly Layer', '#5555ff', '#2a2a7f'));
+  lines.push(makeLayerRec(tk++, LAYER.OUTLINE, 'OUTLINE', 'Board Outline Layer', '#ff00ff', '#7f007f'));
+  lines.push(makeLayerRec(tk++, LAYER.MULTI, 'MULTI', 'Multi-Layer', '#c0c0c0', '#606060'));
+  lines.push(makeLayerRec(tk++, LAYER.DOCUMENT, 'DOCUMENT', 'Document Layer', '#ffffff', '#7f7f7f'));
+  lines.push({ outer: { type: 'ACTIVE_LAYER', ticket: tk++, id: 'ACTIVE_LAYER' }, inner: { layerId: 1 } });
+  return tk;
 }
 
 function makeAttrPayload(
@@ -171,6 +194,7 @@ function makeAttrPayload(
   strokeWidth = 6,
 ): Record<string, unknown> {
   return {
+    partitionId: '',
     groupId: 0,
     parentId,
     layerId: LAYER.TOP_SILK,
@@ -191,7 +215,7 @@ function makeAttrPayload(
     expansion: 0,
     mirror: false,
     locked: false,
-    zIndex: 0,
+    zIndex: null,
   };
 }
 
@@ -259,9 +283,27 @@ function appendStandardPcbSingletons(
   // Standard full layer table matching JLCEDA Pro v4.1.126 (including solder/paste/assembly/document)
   lines.push(makeLayerRec(tk++, LAYER.TOP, 'TOP', 'Top Layer', '#ff0000', '#7f0000'));
   lines.push(makeLayerRec(tk++, LAYER.BOTTOM, 'BOTTOM', 'Bottom Layer', '#0000ff', '#00007f'));
-  if (layerCount === 4) {
-    lines.push(makeLayerRec(tk++, LAYER.INNER1, 'SIGNAL', 'Inner1', '#d4b84a', '#6a5c25'));
-    lines.push(makeLayerRec(tk++, LAYER.INNER2, 'SIGNAL', 'Inner2', '#00d070', '#006838'));
+  // Emit full EasyEDA Pro 32-layer inner signal table (15..46) so native DRC engine completes all 8 categories without null-layer abort
+  for (let innerIdx = 1; innerIdx <= 32; innerIdx++) {
+    const lid = 14 + innerIdx;
+    const active = layerCount === 4 && (lid === LAYER.INNER1 || lid === LAYER.INNER2);
+    const activeColor = lid === LAYER.INNER1 ? '#d4b84a' : lid === LAYER.INNER2 ? '#00d070' : '#999966';
+    const inactiveColor = lid === LAYER.INNER1 ? '#6a5c25' : lid === LAYER.INNER2 ? '#006838' : '#4c4c33';
+    lines.push({
+      outer: { type: 'LAYER', ticket: tk++, id: JSON.stringify(['LAYER', lid]) },
+      inner: {
+        layerId: lid,
+        layerType: 'SIGNAL',
+        layerName: `Inner${innerIdx}`,
+        use: active,
+        show: active,
+        locked: false,
+        activeColor,
+        activateTransparency: 1,
+        inactiveColor,
+        inactiveTransparency: 0.5,
+      },
+    });
   }
   lines.push(makeLayerRec(tk++, LAYER.TOP_SILK, 'TOP_SILK', 'Top Silkscreen Layer', '#ffcc00', '#7f6600'));
   lines.push(makeLayerRec(tk++, LAYER.BOTTOM_SILK, 'BOT_SILK', 'Bottom Silkscreen Layer', '#66cc33', '#336619'));
@@ -274,6 +316,123 @@ function appendStandardPcbSingletons(
   lines.push(makeLayerRec(tk++, LAYER.DOCUMENT, 'DOCUMENT', 'Document Layer', '#ffffff', '#7f7f7f'));
   lines.push(makeLayerRec(tk++, LAYER.OUTLINE, 'OUTLINE', 'Board Outline Layer', '#ff00ff', '#7f007f'));
   lines.push(makeLayerRec(tk++, LAYER.MULTI, 'MULTI', 'Multi-Layer', '#c0c0c0', '#606060'));
+  lines.push(makeLayerRec(tk++, 14, 'MECHANICAL', 'Mechanical Layer', '#f022f0', '#781178'));
+  lines.push(makeLayerRec(tk++, 47, 'HOLE', 'Hole Layer', '#222222', '#111111'));
+  lines.push(makeLayerRec(tk++, 48, 'COMPONENT_SHAPE', 'Component Shape Layer', '#00cccc', '#006666'));
+  lines.push(makeLayerRec(tk++, 49, 'COMPONENT_MARKING', 'Component Marking Layer', '#66ffcc', '#337f66'));
+  lines.push(makeLayerRec(tk++, 50, 'PIN_SOLDERING', 'Pin Soldering Layer', '#cc9999', '#664c4c'));
+  lines.push(makeLayerRec(tk++, 51, 'PIN_FLOATING', 'Pin Floating Layer', '#ff99ff', '#7f4c7f'));
+  lines.push({
+    outer: { type: 'LAYER', ticket: tk++, id: JSON.stringify(['LAYER', 52]) },
+    inner: {
+      layerId: 52,
+      layerType: 'COMPONENT_MODEL',
+      layerName: 'Component Model Layer',
+      use: false,
+      show: false,
+      locked: false,
+      activeColor: '#ffffff',
+      activateTransparency: 1,
+      inactiveColor: '#7f7f7f',
+      inactiveTransparency: 0.5,
+    },
+  });
+  lines.push(makeLayerRec(tk++, 53, '3D_SHELL_OUTLINE', '3D Shell Outline Layer', '#66ff99', '#337f4c'));
+  lines.push(makeLayerRec(tk++, 54, '3D_SHELL_TOP', '3D Top Layer', '#ffccff', '#7f667f'));
+  lines.push(makeLayerRec(tk++, 55, '3D_SHELL_BOTTOM', '3D Bottom Layer', '#0066cc', '#003366'));
+  lines.push(makeLayerRec(tk++, 56, 'DRILL_DRAWING', 'Drill Drawing Layer', '#008080', '#004040'));
+  lines.push({
+    outer: { type: 'LAYER', ticket: tk++, id: JSON.stringify(['LAYER', 57]) },
+    inner: {
+      layerId: 57,
+      layerType: 'OTHER',
+      layerName: 'Ratline Layer',
+      use: true,
+      show: true,
+      locked: true,
+      activeColor: '#6464ff',
+      activateTransparency: 1,
+      inactiveColor: '#32327f',
+      inactiveTransparency: 0.5,
+    },
+  });
+  lines.push({
+    outer: { type: 'LAYER', ticket: tk++, id: JSON.stringify(['LAYER', 58]) },
+    inner: {
+      layerId: 58,
+      layerType: 'TOP_STIFFENER',
+      layerName: 'Top Stiffener Layer',
+      use: false,
+      show: false,
+      locked: false,
+      activeColor: '#eee666',
+      activateTransparency: 1,
+      inactiveColor: '#777333',
+      inactiveTransparency: 0.5,
+    },
+  });
+  lines.push({
+    outer: { type: 'LAYER', ticket: tk++, id: JSON.stringify(['LAYER', 59]) },
+    inner: {
+      layerId: 59,
+      layerType: 'BOTTOM_STIFFENER',
+      layerName: 'Bottom Stiffener Layer',
+      use: false,
+      show: false,
+      locked: false,
+      activeColor: '#ccff00',
+      activateTransparency: 1,
+      inactiveColor: '#667f00',
+      inactiveTransparency: 0.5,
+    },
+  });
+  const subCount = layerCount === 4 ? 3 : 1;
+  for (let subIdx = 1; subIdx <= subCount; subIdx++) {
+    const subId = 360 + subIdx;
+    lines.push({
+      outer: { type: 'LAYER', ticket: tk++, id: JSON.stringify(['LAYER', subId]) },
+      inner: {
+        layerId: subId,
+        layerType: 'SUBSTRATE',
+        layerName: `SUBSTRATE${subIdx}`,
+        use: false,
+        show: false,
+        locked: false,
+        activeColor: '#c0c0c0',
+        activateTransparency: 1,
+        inactiveColor: '#606060',
+        inactiveTransparency: 0.5,
+      },
+    });
+  }
+  for (const [pname, pick] of [
+    ['ALL', false],
+    ['COMPONENT', true],
+    ['PROPERTY', true],
+    ['COMPONENTSILK', true],
+    ['TRACK', true],
+    ['VIA', true],
+    ['TESTPOINT', true],
+    ['PAD', true],
+    ['NETWORK', false],
+    ['RATLINE', false],
+    ['TEXT', true],
+    ['BOARDOUTLINE', true],
+    ['LINE', true],
+  ] as const) {
+    lines.push({
+      outer: { type: 'PRIMITIVE', ticket: tk++, id: JSON.stringify(['PRIMITIVE', pname]) },
+      inner: { display: true, pick },
+    });
+  }
+  lines.push({
+    outer: { type: 'PRIMITIVE', ticket: tk++, id: JSON.stringify(['PRIMITIVE', 'ALL', 0]) },
+    inner: { display: true, color: null },
+  });
+  lines.push({
+    outer: { type: 'PRIMITIVE', ticket: tk++, id: JSON.stringify(['PRIMITIVE', 'DRC', 0]) },
+    inner: { display: true, color: '#FFCC00' },
+  });
 
   // Standard PREFERENCE singleton matching real JLCEDA Pro v4.1.126 PCB streams
   lines.push({
@@ -369,8 +528,66 @@ function appendStandardPcbSingletons(
     [safeMil, safeMil, safeMil, safeMil, safeMil, safeMil, safeMil, edgeMil, safeMil, safeMil, safeMil, safeMil],
   ];
   lines.push({
+    outer: { type: 'NET', ticket: tk++, id: JSON.stringify(['NET', '']) },
+    inner: {
+      netType: null,
+      specialColor: null,
+      retLine: false,
+      differentialName: null,
+      isPositiveNet: false,
+      equalLengthGroupName: null,
+    },
+  });
+  lines.push({
     outer: { type: 'RULE_TEMPLATE', ticket: tk++, id: 'RULE_TEMPLATE' },
-    inner: { name: '' },
+    inner: { name: '自定义配置' },
+  });
+  lines.push({
+    outer: { type: 'SILK_OPTS', ticket: tk++, id: JSON.stringify(['SILK_OPTS', 3]) },
+    inner: { defaultColor: '#000000', baseColor: '#FFFFFF' },
+  });
+  lines.push({
+    outer: { type: 'SILK_OPTS', ticket: tk++, id: JSON.stringify(['SILK_OPTS', 4]) },
+    inner: { defaultColor: '#000000', baseColor: '#FFFFFF' },
+  });
+  lines.push({
+    outer: { type: 'PANELIZE', ticket: tk++, id: 'PANELIZE' },
+    inner: {
+      on: false,
+      row: 1,
+      column: 1,
+      rowSpacing: 0,
+      columnSpacing: 0,
+      onlyOutline: true,
+      horizontalStamp: {
+        on: false,
+        stampHoleGroupQuantity: 1,
+        stampHoleDiameter: 21.6535,
+        stampHoleQuantityPerGroup: 8,
+        stampHoleSpacing: 33.4646,
+      },
+      verticalStamp: {
+        on: false,
+        stampHoleGroupQuantity: 1,
+        stampHoleDiameter: 21.6535,
+        stampHoleQuantityPerGroup: 8,
+        stampHoleSpacing: 33.4646,
+      },
+      horizontalSize: {
+        on: false,
+        sideHeight: 236.2205,
+        positionHoleDiameter: 78.7402,
+        markDiameter: 39.3701,
+        markExpansion: 19.685,
+      },
+      verticalSize: {
+        on: false,
+        sideHeight: 236.2205,
+        positionHoleDiameter: 78.7402,
+        markDiameter: 39.3701,
+        markExpansion: 19.685,
+      },
+    },
   });
   lines.push({
     outer: { type: 'RULE_SELECTOR', ticket: tk++, id: JSON.stringify(['RULE_SELECTOR', ['NET', '']]) },
@@ -382,9 +599,40 @@ function appendStandardPcbSingletons(
     },
   });
   lines.push({
+    outer: { type: 'RULE_SELECTOR', ticket: tk++, id: JSON.stringify(['RULE_SELECTOR', ['NET_CLASS', '电源']]) },
+    inner: {
+      ruleOrder: 4,
+      ruleKeyValue: {},
+      copperValue: { COPPER: 'default' },
+      innerPlaneValue: { PLANE: 'default' },
+    },
+  });
+  lines.push({
     outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'SAFE', 'copperThickness1oz']) },
     inner: {
       ruleState: 'DEFAULT',
+      ruleContext: {
+        unit: 'mil',
+        isForAll: 'ALL',
+        safeSpacing: [{ layerId: 1, isOpen: true, content: safeMatrix, columnNames: [] }],
+      },
+    },
+  });
+  lines.push({
+    outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'SAFE', 'Plane_innerPlane']) },
+    inner: {
+      ruleState: 0,
+      ruleContext: {
+        unit: 'mil',
+        isForAll: 'ALL',
+        safeSpacing: [{ layerId: 1, isOpen: true, content: safeMatrix, columnNames: [] }],
+      },
+    },
+  });
+  lines.push({
+    outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'SAFE', 'Copper_copperRegion']) },
+    inner: {
+      ruleState: 0,
       ruleContext: {
         unit: 'mil',
         isForAll: 'ALL',
@@ -405,6 +653,17 @@ function appendStandardPcbSingletons(
     },
   });
   lines.push({
+    outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'CREEPAGE', 'creepage']) },
+    inner: {
+      ruleState: 'DEFAULT',
+      ruleContext: {
+        unit: 'mil',
+        creepageDistance: 0,
+        ignoreLayer: true,
+      },
+    },
+  });
+  lines.push({
     outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'TRACK', 'copperThickness1oz']) },
     inner: {
       ruleState: 'DEFAULT',
@@ -414,6 +673,100 @@ function appendStandardPcbSingletons(
           isOpen: true,
           content: [{ layerId: 1, stroMin: 5, stroDef: round3(traceWidthMil), stroMax: 100 }],
         },
+      },
+    },
+  });
+  lines.push({
+    outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'NET_LENGTH', 'netLength']) },
+    inner: {
+      ruleState: 'DEFAULT',
+      ruleContext: { unit: 'mil', netLenMin: 0, netLenMax: 0 },
+    },
+  });
+  lines.push({
+    outer: {
+      type: 'RULE',
+      ticket: tk++,
+      id: JSON.stringify(['RULE', 'NET_LENGTH_TOLERANCE', 'netLengthTolerance']),
+    },
+    inner: {
+      ruleState: 'DEFAULT',
+      ruleContext: { unit: 'mil', netLengthTolerance: 1000 },
+    },
+  });
+  lines.push({
+    outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'DIFFER_ENTAIL', 'differentialPair']) },
+    inner: {
+      ruleState: 'DEFAULT',
+      ruleContext: {
+        unit: 'mil',
+        stroWidth: { isOpen: true, content: [{ layerId: 1, stroMin: 5, stroDef: 8, stroMax: 100 }] },
+        spacing: { isOpen: true, content: [{ layerId: 1, spacMin: 5, spacDef: 6 }] },
+        differPairLenTolerMax: 10,
+      },
+    },
+  });
+  lines.push({
+    outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'BLIND', 'blindVia']) },
+    inner: {
+      ruleState: 'DEFAULT',
+      ruleContext: { blinds: { content: [] } },
+    },
+  });
+  lines.push({
+    outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'RADIUS', 'viaSize']) },
+    inner: {
+      ruleState: 'DEFAULT',
+      ruleContext: {
+        unit: 'mil',
+        minRadius: 7.874,
+        defRadius: 11.811,
+        maxRadius: 196.8504,
+        minInner: 3.937,
+        defInner: 5.906,
+        maxInner: 124.0157,
+      },
+    },
+  });
+  lines.push({
+    outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'HEIGHT', 'height']) },
+    inner: {
+      ruleState: 'DEFAULT',
+      ruleContext: { unit: 'mil', maxHeight: 0 },
+    },
+  });
+  lines.push({
+    outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'PLANE', 'innerPlane']) },
+    inner: {
+      ruleState: 'DEFAULT',
+      ruleContext: {
+        unit: 'mil',
+        mulPad: { isOpen: true, content: [{ layerId: 1, connType: 'DIVERGENCE', spoWidth: 10, spoSpac: 10, spoAng: 90 }] },
+      },
+    },
+  });
+  lines.push({
+    outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'COPPER', 'copperRegion']) },
+    inner: {
+      ruleState: 'DEFAULT',
+      ruleContext: {
+        unit: 'mil',
+        sglPad: { isOpen: true, content: [{ layerId: 1, connType: 'DIRECT', spoWidth: 10, spoSpac: 10, spoAng: 90 }] },
+        mulPad: { isOpen: true, content: [{ layerId: 1, connType: 'DIRECT', spoWidth: 10, spoSpac: 10, spoAng: 90 }] },
+        track: { isOpen: true, content: [{ layerId: 1, connType: 'DIRECT' }] },
+      },
+    },
+  });
+  lines.push({
+    outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'PASTE', 'pasteMaskExpansion']) },
+    inner: {
+      ruleState: 'DEFAULT',
+      ruleContext: {
+        unit: 'mil',
+        padTopExpan: 0,
+        padBotExpan: 0,
+        testPointTopExpan: -1000,
+        testPointBotExpan: -1000,
       },
     },
   });
@@ -429,6 +782,20 @@ function appendStandardPcbSingletons(
         viaBotExpan: -1000,
         testPointTopExpan: 2,
         testPointBotExpan: 2,
+      },
+    },
+  });
+  lines.push({
+    outer: { type: 'RULE', ticket: tk++, id: JSON.stringify(['RULE', 'AUTO_ROUTER', 'Common']) },
+    inner: {
+      ruleState: 'DEFAULT',
+      ruleContext: {
+        routingCorner: 'L45',
+        isKeep: true,
+        viaQuantity: 'LESS',
+        routingEffectPriority: 'COMPLETION_FIRST',
+        layers: layerCount === 4 ? [1, 15, 16, 2, 12] : [1, 2, 12],
+        ignoreNets: [],
       },
     },
   });
@@ -706,6 +1073,7 @@ function buildCarrierEpcb2Content(
   const devHoleUuid = detUuid32(`${projectName}:dev:m3_hole`);
 
   // 1. Embedded FOOTPRINT: Pogo Receptacle (R50/R75/R100)
+  const pogoFpTitle = `POGO_${spec.receptaclePart}_1P`;
   lines.push({
     outer: { type: 'DOCHEAD', ticket: 1 },
     inner: {
@@ -720,14 +1088,12 @@ function buildCarrierEpcb2Content(
   });
   lines.push({
     outer: { type: 'META', ticket: 2, id: 'META' },
-    inner: { title: `POGO_${spec.receptaclePart}_1P`, description: '', tags: [], source: '' },
+    inner: { title: pogoFpTitle, description: '', tags: [], source: '' },
   });
   lines.push({ outer: { type: 'CANVAS', ticket: 3, id: 'CANVAS' }, inner: CANVAS_DEFAULTS });
-  lines.push(makeLayerRec(4, LAYER.TOP_SILK, 'TOP_SILK', 'Top Silkscreen Layer', '#ffcc00', '#7f6600'));
-  lines.push(makeLayerRec(5, LAYER.MULTI, 'MULTI', 'Multi-Layer', '#c0c0c0', '#606060'));
-  lines.push({ outer: { type: 'ACTIVE_LAYER', ticket: 6, id: 'ACTIVE_LAYER' }, inner: { layerId: 1 } });
+  let ftk = appendFootprintStandardLayers(lines, 4);
   lines.push({
-    outer: { type: 'PAD', ticket: 7, id: 'e1' },
+    outer: { type: 'PAD', ticket: ftk++, id: 'e1' },
     inner: makePadPayload({
       layerId: LAYER.MULTI,
       num: '1',
@@ -741,7 +1107,17 @@ function buildCarrierEpcb2Content(
     }),
   });
   // TOP_SILK receptacle courtyard circle
-  lines.push(...makeCircleSilkLines(8, 's_pogo_', mmToMil(spec.padDiameterMm / 2 + 0.18), 12, 5));
+  const pogoSilk = makeCircleSilkLines(ftk, 's_pogo_', mmToMil(spec.padDiameterMm / 2 + 0.18), 12, 5);
+  lines.push(...pogoSilk);
+  ftk += pogoSilk.length;
+  lines.push({
+    outer: { type: 'ATTR', ticket: ftk++, id: 'e_fp' },
+    inner: makeAttrPayload('', 'Footprint', pogoFpTitle, null, null, false),
+  });
+  lines.push({
+    outer: { type: 'ATTR', ticket: ftk++, id: 'e_des' },
+    inner: makeAttrPayload('', 'Designator', 'TP?', null, null, false),
+  });
 
   // 2. Embedded FOOTPRINT: M3 NPTH Standoff Mounting Hole (0-copper ring, Ø5.5mm TOP_SILK screw-head courtyard)
   lines.push({
@@ -761,11 +1137,9 @@ function buildCarrierEpcb2Content(
     inner: { title: 'NPTH_M3_3.2MM', description: '', tags: [], source: '' },
   });
   lines.push({ outer: { type: 'CANVAS', ticket: 3, id: 'CANVAS' }, inner: CANVAS_DEFAULTS });
-  lines.push(makeLayerRec(4, LAYER.TOP_SILK, 'TOP_SILK', 'Top Silkscreen Layer', '#ffcc00', '#7f6600'));
-  lines.push(makeLayerRec(5, LAYER.MULTI, 'MULTI', 'Multi-Layer', '#c0c0c0', '#606060'));
-  lines.push({ outer: { type: 'ACTIVE_LAYER', ticket: 6, id: 'ACTIVE_LAYER' }, inner: { layerId: 1 } });
+  let mtk = appendFootprintStandardLayers(lines, 4);
   lines.push({
-    outer: { type: 'PAD', ticket: 7, id: 'e1' },
+    outer: { type: 'PAD', ticket: mtk++, id: 'e1' },
     inner: makePadPayload({
       layerId: LAYER.MULTI,
       num: '1',
@@ -779,7 +1153,17 @@ function buildCarrierEpcb2Content(
     }),
   });
   // TOP_SILK M3 standoff screw-head clearance ring (Ø5.5 mm)
-  lines.push(...makeCircleSilkLines(8, 's_m3_', mmToMil(2.75), 16, 6));
+  const holeSilk = makeCircleSilkLines(mtk, 's_m3_', mmToMil(2.75), 16, 6);
+  lines.push(...holeSilk);
+  mtk += holeSilk.length;
+  lines.push({
+    outer: { type: 'ATTR', ticket: mtk++, id: 'e_fp' },
+    inner: makeAttrPayload('', 'Footprint', 'NPTH_M3_3.2MM', null, null, false),
+  });
+  lines.push({
+    outer: { type: 'ATTR', ticket: mtk++, id: 'e_des' },
+    inner: makeAttrPayload('', 'Designator', 'MH?', null, null, false),
+  });
 
   // 3. Embedded FOOTPRINT & DEVICE per unique 1xN 2.54mm header pin count (with TOP_SILK body + Pin-1 chamfer)
   const headerFpByCount = new Map<number, string>();
@@ -790,6 +1174,7 @@ function buildCarrierEpcb2Content(
     const devUuid = detUuid32(`${projectName}:dev:hdr:1x${h.pinCount}`);
     headerFpByCount.set(h.pinCount, fpUuid);
     headerDevByCount.set(h.pinCount, devUuid);
+    const hdrFpTitle = `HDR-M-2.54_1x${h.pinCount}`;
 
     lines.push({
       outer: { type: 'DOCHEAD', ticket: 1 },
@@ -805,13 +1190,10 @@ function buildCarrierEpcb2Content(
     });
     lines.push({
       outer: { type: 'META', ticket: 2, id: 'META' },
-      inner: { title: `HDR-M-2.54_1x${h.pinCount}`, description: '', tags: [], source: '' },
+      inner: { title: hdrFpTitle, description: '', tags: [], source: '' },
     });
     lines.push({ outer: { type: 'CANVAS', ticket: 3, id: 'CANVAS' }, inner: CANVAS_DEFAULTS });
-    lines.push(makeLayerRec(4, LAYER.TOP_SILK, 'TOP_SILK', 'Top Silkscreen Layer', '#ffcc00', '#7f6600'));
-    lines.push(makeLayerRec(5, LAYER.MULTI, 'MULTI', 'Multi-Layer', '#c0c0c0', '#606060'));
-    lines.push({ outer: { type: 'ACTIVE_LAYER', ticket: 6, id: 'ACTIVE_LAYER' }, inner: { layerId: 1 } });
-    let htk = 7;
+    let htk = appendFootprintStandardLayers(lines, 4);
     for (let i = 0; i < h.pinCount; i++) {
       lines.push({
         outer: { type: 'PAD', ticket: htk++, id: `e${i + 1}` },
@@ -843,6 +1225,14 @@ function buildCarrierEpcb2Content(
     lines.push(makeSilkLineRec(htk++, 's_p1a', -14, yB - 24, 14, yB - 24, 6));
     lines.push(makeSilkLineRec(htk++, 's_p1b', 14, yB - 24, 0, yB - 8, 6));
     lines.push(makeSilkLineRec(htk++, 's_p1c', 0, yB - 8, -14, yB - 24, 6));
+    lines.push({
+      outer: { type: 'ATTR', ticket: htk++, id: 'e_fp' },
+      inner: makeAttrPayload('', 'Footprint', hdrFpTitle, null, null, false),
+    });
+    lines.push({
+      outer: { type: 'ATTR', ticket: htk++, id: 'e_des' },
+      inner: makeAttrPayload('', 'Designator', 'J?', null, null, false),
+    });
   }
 
   // 4. Embedded DEVICEs (populates real JLCEDA Pro BOM & LCSC Supplier Part!)
@@ -964,7 +1354,7 @@ function buildCarrierEpcb2Content(
   );
   lines.push({ outer: { type: 'ACTIVE_LAYER', ticket: tk++, id: 'ACTIVE_LAYER' }, inner: { layerId: 1 } });
 
-  // NETs
+  // NETs + per-net RULE_SELECTORs matching real JLCEDA Pro v4.1.126 PCB streams
   const uniqueNets = new Set<string>(layout.probes.map((p) => p.netName).filter(Boolean));
   for (const netName of [...uniqueNets].sort()) {
     lines.push({
@@ -976,6 +1366,15 @@ function buildCarrierEpcb2Content(
         differentialName: null,
         isPositiveNet: false,
         equalLengthGroupName: null,
+      },
+    });
+    lines.push({
+      outer: { type: 'RULE_SELECTOR', ticket: tk++, id: JSON.stringify(['RULE_SELECTOR', ['NET', netName]]) },
+      inner: {
+        ruleOrder: 4,
+        ruleKeyValue: {},
+        copperValue: { COPPER: 'Copper_copperRegion' },
+        innerPlaneValue: { PLANE: 'Plane_innerPlane' },
       },
     });
   }
@@ -1031,6 +1430,7 @@ function buildCarrierEpcb2Content(
     lines.push({
       outer: { type: 'COMPONENT', ticket: tk++, id: cid },
       inner: {
+        partitionId: '',
         groupId: 0,
         layerId: LAYER.TOP,
         locked: false,
@@ -1047,7 +1447,7 @@ function buildCarrierEpcb2Content(
       },
     });
     lines.push({
-      outer: { type: 'ATTR', ticket: tk++, id: `${cid}-fp` },
+      outer: { type: 'ATTR', ticket: tk++, id: `${cid}-e_fp` },
       inner: makeAttrPayload(cid, 'Footprint', fpPogoUuid, null, null, false),
     });
     lines.push({
@@ -1057,12 +1457,12 @@ function buildCarrierEpcb2Content(
     const desDx = denseCarrier ? (pIdx % 2 === 0 ? 28 : -68) : 45;
     const desDy = denseCarrier ? (pIdx % 3 === 0 ? 24 : -34) : 45;
     lines.push({
-      outer: { type: 'ATTR', ticket: tk++, id: `${cid}-des` },
+      outer: { type: 'ATTR', ticket: tk++, id: `${cid}-e_des` },
       inner: makeAttrPayload(cid, 'Designator', p.probeRef, p.x + desDx, p.y + desDy, true, tpFontSize, tpStrokeWidth),
     });
     lines.push({
       outer: { type: 'PAD_NET', ticket: tk++, id: JSON.stringify(['PAD_NET', cid, '1', 'e1']) },
-      inner: { padNet: p.netName, padLen: 0 },
+      inner: { partitionId: '', padNet: p.netName, padLen: 0 },
     });
   }
 
@@ -1074,6 +1474,7 @@ function buildCarrierEpcb2Content(
     lines.push({
       outer: { type: 'COMPONENT', ticket: tk++, id: cid },
       inner: {
+        partitionId: '',
         groupId: 0,
         layerId: LAYER.TOP,
         locked: false,
@@ -1090,7 +1491,7 @@ function buildCarrierEpcb2Content(
       },
     });
     lines.push({
-      outer: { type: 'ATTR', ticket: tk++, id: `${cid}-fp` },
+      outer: { type: 'ATTR', ticket: tk++, id: `${cid}-e_fp` },
       inner: makeAttrPayload(cid, 'Footprint', fpUuid, null, null, false),
     });
     lines.push({
@@ -1110,7 +1511,7 @@ function buildCarrierEpcb2Content(
           ? h.originY + 65
           : h.originY - 35;
     lines.push({
-      outer: { type: 'ATTR', ticket: tk++, id: `${cid}-des` },
+      outer: { type: 'ATTR', ticket: tk++, id: `${cid}-e_des` },
       inner: makeAttrPayload(cid, 'Designator', h.headerRef, hdrDesX, hdrDesY, true),
     });
     for (const pin of h.pins) {
@@ -1120,7 +1521,7 @@ function buildCarrierEpcb2Content(
           ticket: tk++,
           id: JSON.stringify(['PAD_NET', cid, String(pin.pinNum), `e${pin.pinNum}`]),
         },
-        inner: { padNet: pin.netName, padLen: 0 },
+        inner: { partitionId: '', padNet: pin.netName, padLen: 0 },
       });
     }
   }
@@ -1131,6 +1532,7 @@ function buildCarrierEpcb2Content(
     lines.push({
       outer: { type: 'COMPONENT', ticket: tk++, id: cid },
       inner: {
+        partitionId: '',
         groupId: 0,
         layerId: LAYER.TOP,
         locked: false,
@@ -1143,7 +1545,7 @@ function buildCarrierEpcb2Content(
       },
     });
     lines.push({
-      outer: { type: 'ATTR', ticket: tk++, id: `${cid}-fp` },
+      outer: { type: 'ATTR', ticket: tk++, id: `${cid}-e_fp` },
       inner: makeAttrPayload(cid, 'Footprint', fpHoleUuid, null, null, false),
     });
     lines.push({
@@ -1151,8 +1553,12 @@ function buildCarrierEpcb2Content(
       inner: makeAttrPayload(cid, 'Device', devHoleUuid, null, null, false),
     });
     lines.push({
-      outer: { type: 'ATTR', ticket: tk++, id: `${cid}-des` },
+      outer: { type: 'ATTR', ticket: tk++, id: `${cid}-e_des` },
       inner: makeAttrPayload(cid, 'Designator', mh.id, mh.x + 80, mh.y, true),
+    });
+    lines.push({
+      outer: { type: 'PAD_NET', ticket: tk++, id: JSON.stringify(['PAD_NET', cid, '1', 'e1']) },
+      inner: { partitionId: '', padNet: '', padLen: 0 },
     });
   }
 
@@ -1161,6 +1567,7 @@ function buildCarrierEpcb2Content(
     lines.push({
       outer: { type: 'LINE', ticket: tk++, id: tr.id },
       inner: {
+        partitionId: '',
         groupId: 0,
         layerId: tr.layerId,
         locked: false,
@@ -1180,8 +1587,10 @@ function buildCarrierEpcb2Content(
     lines.push({
       outer: { type: 'VIA', ticket: tk++, id: v.id },
       inner: {
+        partitionId: '',
         groupId: 0,
         locked: false,
+        zIndex: 0,
         netName: v.netName,
         ruleName: '',
         centerX: round3(v.x),
@@ -1191,6 +1600,7 @@ function buildCarrierEpcb2Content(
         viaType: 'NORMAL',
         topSolderExpansion: null,
         bottomSolderExpansion: null,
+        unusedInnerLayers: [],
       },
     });
   }
