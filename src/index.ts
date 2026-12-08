@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { generateFixtureArtifacts, type GeneratedArtifacts } from './artifacts/generators.js';
 import {
@@ -232,11 +233,28 @@ export function forgeFixture(req: ForgeRequest): ForgeResponse {
     emitted.pouredImmutabilityReceipt.dutPostPouredSha256 = patchedPcb.pouredSha256;
     emitted.pouredImmutabilityReceipt.dutUntouched = dutPouredLocked;
 
-    const origDutGate = validatePcbDualGate(pcb.pcbFilePath, {
-      strict: true,
-      parsedPcb: pcb,
-      checkDrc: false,
-    });
+    const rawDutContent = (pcb as ParsedPcb & { rawContent?: string }).rawContent;
+    let origDutGate: DualGateReport;
+    if (rawDutContent !== undefined) {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pogoforge-orig-dut-'));
+      try {
+        const tmpOrigPath = path.join(tmpDir, 'orig.epcb2');
+        fs.writeFileSync(tmpOrigPath, rawDutContent, 'utf8');
+        origDutGate = validatePcbDualGate(tmpOrigPath, {
+          strict: true,
+          parsedPcb: pcb,
+          checkDrc: false,
+        });
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    } else {
+      origDutGate = validatePcbDualGate(pcb.pcbFilePath, {
+        strict: true,
+        parsedPcb: pcb,
+        checkDrc: false,
+      });
+    }
     const patchedDutGate = validatePcbDualGate(emitted.dutPatchedPcbPath, {
       strict: true,
       parsedPcb: patchedPcb,

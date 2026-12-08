@@ -253,6 +253,7 @@ function appendStandardPcbSingletons(
   layerCount: 2 | 4,
   traceWidthMil: number,
   clearanceMil: number,
+  boardThicknessMm = 1.6,
 ): number {
   let tk = startTicket;
   // Standard full layer table matching JLCEDA Pro v4.1.126 (including solder/paste/assembly/document)
@@ -301,7 +302,11 @@ function appendStandardPcbSingletons(
     },
   });
 
-  // Physical FR4 1.6mm stackup (LAYER_PHYS) for 2L or 4L carrier / FR4 locating plate
+  // Physical FR4 stackup (LAYER_PHYS): 1.6mm default for carrier, 1.2mm for FR4 locating plate
+  const twoLayerCoreMil =
+    Math.abs(boardThicknessMm - 1.6) < 0.01
+      ? 59.449
+      : round3(Math.max(10, mmToMil(boardThicknessMm) - 2 * 1.379 - 2 * 0.394));
   const physRows: Array<[number, string | null, number, number | null, number | null, number]> =
     layerCount === 4
       ? [
@@ -324,7 +329,7 @@ function appendStandardPcbSingletons(
           [LAYER.TOP_PASTE, null, 0, null, null, 2],
           [LAYER.TOP_SOLDER_MASK, '', 0.394, 3.3, 0.02, 3],
           [LAYER.TOP, null, 1.379, null, null, 4],
-          [LAYER.SUBSTRATE1, 'FR4', 59.449, 4.5, 0.02, 5],
+          [LAYER.SUBSTRATE1, 'FR4', twoLayerCoreMil, 4.5, 0.02, 5],
           [LAYER.BOTTOM, null, 1.379, null, null, 6],
           [LAYER.BOTTOM_SOLDER_MASK, '', 0.394, 3.3, 0.02, 7],
           [LAYER.BOTTOM_PASTE, null, 0, null, null, 8],
@@ -1244,7 +1249,7 @@ function buildGuidePlateEpcb2Content(
     inner: { board: boardGuideUuid, parent: '', title: 'guide_plate', source: '', zIndex: null },
   });
   lines.push({ outer: { type: 'CANVAS', ticket: tk++, id: 'CANVAS' }, inner: CANVAS_DEFAULTS });
-  tk = appendStandardPcbSingletons(lines, tk, 2, mmToMil(0.2), mmToMil(0.2));
+  tk = appendStandardPcbSingletons(lines, tk, 2, mmToMil(0.2), mmToMil(0.2), 1.2);
   lines.push({ outer: { type: 'ACTIVE_LAYER', ticket: tk++, id: 'ACTIVE_LAYER' }, inner: { layerId: 11 } });
 
   // Outer perimeter outline matching carrier 1:1

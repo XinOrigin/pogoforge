@@ -28,12 +28,14 @@ jobs:
       - run: npm test
       - run: npm run demo
       - run: node scripts/fuzz-corpus.mjs
-      - name: Upload Demo Microscope & 2-Board .eprj3 Artifacts
+      - name: Upload Demo Microscope, dist CLI & 2-Board .eprj3 Artifacts
         if: matrix.node-version == 22
         uses: actions/upload-artifact@v4
         with:
           name: pogoforge-demo-artifacts
-          path: out/demo/
+          path: |
+            out/demo/
+            dist/
 
   cloud-lceda-pro-verify:
     name: Official JLCEDA Pro Linux Real-Engine Verification
@@ -45,11 +47,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Download Offline Demo 2-Board .eprj3 Artifacts
+      - name: Download Offline Demo, dist CLI & 2-Board .eprj3 Artifacts
         uses: actions/download-artifact@v4
         with:
           name: pogoforge-demo-artifacts
-          path: out/demo/
+          path: .
       - name: Cache Official JLCEDA / EasyEDA Pro Linux x64 Package
         uses: actions/cache@v4
         with:

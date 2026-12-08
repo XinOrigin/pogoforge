@@ -42,7 +42,8 @@ export function emitFixtureProject(
   options: { patchDut?: boolean } = {},
 ): EmittedFixtureResult {
   const originalDutContent = options.patchDut
-    ? fs.readFileSync(dutPcb.pcbFilePath, 'utf8')
+    ? ((dutPcb as ParsedPcb & { rawContent?: string }).rawContent ??
+        (fs.existsSync(dutPcb.pcbFilePath) ? fs.readFileSync(dutPcb.pcbFilePath, 'utf8') : undefined))
     : undefined;
 
   const core: EmittedFixtureCoreResult = buildFixtureProjectInMemory(

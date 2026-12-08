@@ -398,6 +398,28 @@ run_real_engine_case "tc1-ra6e2" "${FIXTURE_TC1}" "${CARRIER_TC1}" "2" || REAL_F
 run_real_engine_case "tc2-cybertrack" "${FIXTURE_TC2}" "${CARRIER_TC2}" "4" || REAL_FAILED=1
 timeout 20s "${LCEDA_BIN}" stop >/dev/null 2>&1 || true
 
+# Phase 2C: Prove PogoForge's user-facing `verify --eda-drc` bridge end-to-end against real official v4.1.126!
+if [[ -f "dist/cli/index.js" ]]; then
+  echo "[Cloud Verify] Phase 2C: Live CLI bridge test (node dist/cli/index.js verify out/demo/tc1-ra6e2-bringup --eda-drc --json)"
+  if ! LCEDA_PRO_CLI="${LCEDA_BIN}" xvfb-run -a -s "-screen 0 1280x800x24" \
+    node dist/cli/index.js verify out/demo/tc1-ra6e2-bringup --eda-drc --json > "${LOG_DIR}/cli-eda-drc-tc1.json" 2> "${LOG_DIR}/cli-eda-drc-tc1.err"; then
+    echo "[Cloud Verify] FAIL: CLI verify --eda-drc exited non-zero!" >&2
+    cat "${LOG_DIR}/cli-eda-drc-tc1.json" "${LOG_DIR}/cli-eda-drc-tc1.err" >&2
+    REAL_FAILED=1
+  else
+    node -e '
+      const fs = require("node:fs");
+      const r = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+      if (!r.ok || !r.desktopDrc || !r.desktopDrc.ran || !r.desktopDrc.ok || r.desktopDrc.boardsCount !== 2 || r.desktopDrc.violationCount !== 0) {
+        console.error("[Cloud Verify] FAIL: verify --eda-drc assertion failed:", JSON.stringify(r.desktopDrc));
+        process.exit(1);
+      }
+      console.log("[Cloud Verify] Phase 2C PASS: verify --eda-drc ran live on real v4.1.126 ->", JSON.stringify(r.desktopDrc));
+    ' "${LOG_DIR}/cli-eda-drc-tc1.json" || REAL_FAILED=1
+  fi
+  timeout 20s "${LCEDA_BIN}" stop >/dev/null 2>&1 || true
+fi
+
 if [[ "${REAL_FAILED}" -ne 0 ]]; then
   echo "[Cloud Verify] FAILED: one or more real-engine EasyEDA Pro checks failed." >&2
   exit 1

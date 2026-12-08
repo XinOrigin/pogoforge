@@ -26,8 +26,15 @@ export interface GeneratedArtifactsInMemory {
 
 function csvEscape(v: string | number): string {
   let s = String(v);
-  // Neutralize spreadsheet formula injection while keeping numeric/voltage literals like +5V or -1.2 intact
-  if (typeof v === 'string' && (/^[=@\t\r]/.test(s) || /^[+-][A-Za-z_]+\s*\(/.test(s))) {
+  // Strict positive allowlist against spreadsheet formula injection:
+  // allow bare numeric literals (+5, -1.2) and simple voltage rail names (+5V, +3V3, -5V);
+  // neutralize all other strings starting with =, +, -, @, \t, or \r (e.g. +cmd|..., +1+cmd|..., =SUM()).
+  if (
+    typeof v === 'string' &&
+    /^[=+\-@\t\r]/.test(s) &&
+    !/^[+-]?\d+(\.\d+)?$/.test(s) &&
+    !/^[+-]\d+(\.\d+)?[Vv]\d*$/.test(s)
+  ) {
     s = `'${s}`;
   }
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

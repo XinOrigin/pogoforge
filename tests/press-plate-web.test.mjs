@@ -7,7 +7,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { unzipSync } from 'fflate';
 import { buildFixtureZipBytes, forgeFixtureInBrowser } from '../docs/app/pogoforge-web.js';
-import { forgeFixture, loadProject } from '../dist/index.js';
+import { forgeFixture, loadProject, parsePcbContent } from '../dist/index.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const CLI = path.join(ROOT, 'dist/cli/index.js');
@@ -280,14 +280,75 @@ test('TC9 — 3D Sandwich Scene Payload, Native JLCEDA Pro .eext Extension & --e
     assert.ok(savedFiles.includes('fixture_bom.csv'), '.eext saved ZIP must include fixture_bom.csv');
     assert.equal(iframeCalls[0], '/iframe/workbench.html', '.eext openWorkbench must open packaged local iframe path');
 
-    // 9C: CLI `verify --eda-drc` gracefully degrades offline without crashing
+    // 9C: CLI `verify --eda-drc` gracefully degrades offline AND passes `--path` + `--destroy` with noisy stdout when desktop CLI is present!
     const out = mkTmpDir('eda-drc');
     try {
+      const zipPatchRes = forgeFixture({
+        inputPath: CYBER_ZIP,
+        outputDir: path.join(out, 'zip-patch'),
+        profile: 'ict',
+        side: 'auto',
+        pogo: 'P50',
+        untentVias: true,
+        patchDut: true,
+      });
+      assert.equal(zipPatchRes.ok, true, '.zip + --patch-dut must succeed in-memory without ENOENT');
+      assert.equal(zipPatchRes.verification.dutPatchDeltaZero, true, '.zip + --patch-dut must pass Delta-0');
+
+      const guideParsed = parsePcbContent(fs.readFileSync(zipPatchRes.emitted.guidePlatePcbPath, 'utf8'), 'guide_plate.epcb2');
+      assert.ok(
+        guideParsed.stackup.boardThicknessMm >= 1.15 && guideParsed.stackup.boardThicknessMm <= 1.25,
+        `guide_plate LAYER_PHYS must be ~1.2mm FR4 (got ${guideParsed.stackup.boardThicknessMm}mm)`,
+      );
+
       execFileSync(process.execPath, [CLI, 'forge', RA6E2_ZIP, '--profile=bringup', '--pogo=P75', `--out=${out}`], { stdio: 'pipe' });
       const verOut = execFileSync(process.execPath, [CLI, 'verify', out, '--eda-drc', '--json'], { encoding: 'utf8' });
       const verParsed = JSON.parse(verOut);
       assert.equal(verParsed.ok, true);
       assert.ok(verParsed.desktopDrc && typeof verParsed.desktopDrc.ran === 'boolean');
+
+      // Mock LCEDA_PRO_CLI proving `--path` is passed to `open`, Electron noise is stripped, and `--destroy` is passed on close
+      const mockBin = path.join(out, 'mock-lceda-pro.mjs');
+      const argsLog = path.join(out, 'mock-args.jsonl');
+      fs.writeFileSync(
+        mockBin,
+        `#!/usr/bin/env node
+import fs from 'node:fs';
+const args = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(argsLog)}, JSON.stringify(args) + '\\n');
+if (args[0] === '--help') { console.log('EasyEDA Pro CLI mock 4.1.126'); process.exit(0); }
+if (args[0] === 'doctor') { console.log('Electron noise\\n{"ok":true,"value":{"connected":true}}'); process.exit(0); }
+if (args[0] === 'open') {
+  if (!args.includes('--path') || !args.includes('--headless')) { console.error('Missing --path'); process.exit(2); }
+  console.log('[X11 warn]\\n{"ok":true,"value":{"sessionId":"sess-mock-1"}}');
+  process.exit(0);
+}
+if (args[0] === 'invoke') {
+  console.log('GTK log\\n{"ok":true,"value":{"boardsCount":2,"totalViolations":0,"allPassed":true,"details":[]}}');
+  process.exit(0);
+}
+if (args[0] === 'session' && args[1] === 'close') {
+  if (!args.includes('--destroy')) { console.error('Missing --destroy'); process.exit(2); }
+  console.log('{"ok":true}');
+  process.exit(0);
+}
+process.exit(0);
+`,
+        { mode: 0o755 },
+      );
+      const mockVer = JSON.parse(
+        execFileSync(process.execPath, [CLI, 'verify', out, '--eda-drc', '--json'], {
+          encoding: 'utf8',
+          env: { ...process.env, LCEDA_PRO_CLI: mockBin },
+        }),
+      );
+      assert.equal(mockVer.ok, true);
+      assert.equal(mockVer.desktopDrc.ran, true);
+      assert.equal(mockVer.desktopDrc.ok, true);
+      assert.equal(mockVer.desktopDrc.boardsCount, 2);
+      const loggedCalls = fs.readFileSync(argsLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+      assert.ok(loggedCalls.some((a) => a[0] === 'open' && a[1] === '--path' && a.includes('--headless')));
+      assert.ok(loggedCalls.some((a) => a[0] === 'session' && a[1] === 'close' && a.includes('--destroy')));
     } finally {
       fs.rmSync(out, { recursive: true, force: true });
     }

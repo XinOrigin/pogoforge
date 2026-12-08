@@ -36,6 +36,16 @@ const CANDIDATE_BINARIES = [
   '/opt/lceda-pro/lceda-pro',
 ].filter((v): v is string => Boolean(v));
 
+function parseCliJson<T>(raw: string): T {
+  const trimmed = raw.trim();
+  const idx = trimmed.indexOf('{');
+  const end = trimmed.lastIndexOf('}');
+  if (idx < 0 || end < idx) {
+    throw new Error(`No JSON payload found in CLI output: ${trimmed.slice(0, 120)}`);
+  }
+  return JSON.parse(trimmed.slice(idx, end + 1)) as T;
+}
+
 /**
  * Probe for an optional JLCEDA Pro / EasyEDA Pro desktop CLI (`v4.1.70+`).
  * Always degrades cleanly to `mode: "offline"` when absent or bridge disconnected
@@ -59,7 +69,7 @@ export function probeLcedaBridge(timeoutMs = 2500): LcedaBridgeStatus {
           timeout: timeoutMs,
           stdio: ['ignore', 'pipe', 'pipe'],
         });
-        const parsed = JSON.parse(docOut) as { ok?: boolean; value?: { connected?: boolean } };
+        const parsed = parseCliJson<{ ok?: boolean; value?: { connected?: boolean } }>(docOut);
         connected = Boolean(parsed.ok && parsed.value?.connected);
       } catch {
         connected = false;
@@ -106,27 +116,12 @@ export function runOptionalDesktopFormatValidate(
       timeout: 15000,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    const parsed = JSON.parse(out) as { ok?: boolean; value?: { ok?: boolean } };
+    const parsed = parseCliJson<{ ok?: boolean; value?: { ok?: boolean } }>(out);
     const valid = Boolean(parsed.ok && parsed.value?.ok);
     return { ran: true, ok: valid, raw: parsed };
   } catch (err) {
     return { ran: true, ok: false, reason: (err as Error).message };
   }
-}
-
-/**
- * Optionally launch `lceda-pro open --headless <eprj3>` + `invoke` `eda.pcb_Drc.checkDetailed()`
- * on every board inside a forged `.eprj3` fixture project, then close the headless session.
- * Gracefully degrades to `{ ran: false, ok: true }` when `lceda-pro` is not installed locally.
- */
-function parseCliJson<T>(raw: string): T {
-  const trimmed = raw.trim();
-  const idx = trimmed.indexOf('{');
-  const end = trimmed.lastIndexOf('}');
-  if (idx < 0 || end < idx) {
-    throw new Error(`No JSON payload found in CLI output: ${trimmed.slice(0, 120)}`);
-  }
-  return JSON.parse(trimmed.slice(idx, end + 1)) as T;
 }
 
 export function runOptionalDesktopHeadlessDrc(
@@ -139,7 +134,7 @@ export function runOptionalDesktopHeadlessDrc(
   }
   let sessionId: string | null = null;
   try {
-    const openOut = execFileSync(status.executable, ['open', '--headless', eprj3Path], {
+    const openOut = execFileSync(status.executable, ['open', '--path', eprj3Path, '--headless'], {
       encoding: 'utf8',
       timeout: 30000,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -164,15 +159,37 @@ export function runOptionalDesktopHeadlessDrc(
       const details = [];
       for (const pcb of pcbs) {
         const openedUuid = await eda.dmt_EditorControl.openDocument(pcb.uuid);
+        if (!openedUuid) {
+          allPassed = false;
+          details.push({ name: pcb.name, opened: false, passed: false, violations: 0, error: 'openDocument failed' });
+          continue;
+        }
         if (typeof eda.dmt_EditorControl.waitForDocumentReady === 'function') {
-          await eda.dmt_EditorControl.waitForDocumentReady(pcb.uuid);
+          const ready = await eda.dmt_EditorControl.waitForDocumentReady(pcb.uuid);
+          if (ready === false) {
+            allPassed = false;
+            details.push({ name: pcb.name, opened: true, passed: false, violations: 0, error: 'waitForDocumentReady returned false' });
+            continue;
+          }
         }
         const drc = await eda.pcb_Drc.checkDetailed({ strict: false, includeUnconnected: false, includeUnrouted: false });
-        const list = Array.isArray(drc) ? drc : (Array.isArray(drc?.list) ? drc.list : (Array.isArray(drc?.violations) ? drc.violations : []));
-        const passed = typeof drc === 'boolean' ? drc : (typeof drc?.passed === 'boolean' ? drc.passed : list.length === 0);
-        if (!passed) allPassed = false;
+        const list = Array.isArray(drc)
+          ? drc
+          : (Array.isArray(drc?.list)
+              ? drc.list
+              : (Array.isArray(drc?.violations)
+                  ? drc.violations
+                  : (Array.isArray(drc?.failedItems)
+                      ? drc.failedItems
+                      : (Array.isArray(drc?.errors) ? drc.errors : []))));
+        const passed = typeof drc === 'boolean'
+          ? drc
+          : (typeof drc?.passed === 'boolean'
+              ? drc.passed
+              : (drc?.state === 'failed' ? false : list.length === 0));
+        if (!passed || list.length > 0) allPassed = false;
         totalViolations += list.length;
-        details.push({ name: pcb.name, opened: Boolean(openedUuid), passed, violations: list.length });
+        details.push({ name: pcb.name, opened: true, passed, violations: list.length });
       }
       return { boardsCount: boards.length, totalViolations, allPassed, details };
     `;

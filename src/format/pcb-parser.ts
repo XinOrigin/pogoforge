@@ -933,8 +933,9 @@ export function parsePcbContent(
     maxTicket,
     parseWarnings,
     warnings: parseWarnings,
+    rawContent: content,
     stream,
-  };
+  } as ParsedPcb;
 }
 
 export function parseSchematicHintsFromContents(eschContents: string[]): Map<string, SchematicNetHint> {
@@ -1043,6 +1044,13 @@ export function loadProjectFromMemoryFiles(
   };
 }
 
+function sanitizeZipRelPath(rawPath: string): string | null {
+  const normalized = rawPath.replace(/\\/g, '/').replace(/^\/+/, '');
+  const parts = normalized.split('/').filter((seg) => seg.length > 0 && seg !== '.');
+  if (parts.length === 0 || parts.some((seg) => seg === '..')) return null;
+  return parts.join('/');
+}
+
 /**
  * Unzip a `.zip` or `.epro2` archive containing `.eprj3` / `.epcb2` / `.esch2` directly in memory.
  */
@@ -1051,9 +1059,12 @@ export function loadProjectFromZipBytes(
   archiveName = 'project.zip',
   pcbSelector?: string,
 ): ParsedProject {
+  const MAX_ENTRY_BYTES = 64 * 1024 * 1024;
   let unzipped: Record<string, Uint8Array>;
   try {
-    unzipped = unzipSync(zipBytes);
+    unzipped = unzipSync(zipBytes, {
+      filter: (file) => file.originalSize <= MAX_ENTRY_BYTES,
+    });
   } catch (err) {
     throw new Error(`Failed to unzip archive "${archiveName}": ${(err as Error).message}`);
   }
@@ -1061,9 +1072,12 @@ export function loadProjectFromZipBytes(
   const allEntryNames: string[] = [];
   const legacySamples: Array<{ name: string; content: string }> = [];
 
-  for (const [relPath, data] of Object.entries(unzipped)) {
+  for (const [rawRelPath, data] of Object.entries(unzipped)) {
+    const lowerRaw = rawRelPath.toLowerCase();
+    if (lowerRaw.startsWith('__macosx/') || rawRelPath.endsWith('/')) continue;
+    const relPath = sanitizeZipRelPath(rawRelPath);
+    if (!relPath) continue;
     const lower = relPath.toLowerCase();
-    if (lower.startsWith('__macosx/') || relPath.endsWith('/')) continue;
     allEntryNames.push(relPath);
     if (lower.endsWith('.epcb2') || lower.endsWith('.eprj3') || lower.endsWith('.esch2')) {
       files.set(relPath, strFromU8(data));
