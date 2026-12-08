@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 export interface LcedaBridgeStatus {
   mode: 'desktop-cli' | 'offline';
@@ -51,8 +53,13 @@ function parseCliJson<T>(raw: string): T {
  * Always degrades cleanly to `mode: "offline"` when absent or bridge disconnected
  * so CI and clean laptops run 100% deterministically without a GUI install.
  */
-export function probeLcedaBridge(timeoutMs = 2500): LcedaBridgeStatus {
-  for (const bin of CANDIDATE_BINARIES) {
+export function probeLcedaBridge(timeoutMs = 15000): LcedaBridgeStatus {
+  const candidates = [
+    process.env.LCEDA_PRO_CLI,
+    process.env.EASYEDA_PRO_CLI,
+    ...CANDIDATE_BINARIES,
+  ].filter((v, idx, arr): v is string => Boolean(v) && arr.indexOf(v) === idx);
+  for (const bin of candidates) {
     if (bin.startsWith('/') && !fs.existsSync(bin)) continue;
     try {
       const helpOut = execFileSync(bin, ['--help'], {
@@ -133,10 +140,11 @@ export function runOptionalDesktopHeadlessDrc(
     return { ran: false, ok: true, reason: status.reason };
   }
   let sessionId: string | null = null;
+  const tmpScriptDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pogoforge-drc-'));
   try {
     const openOut = execFileSync(status.executable, ['open', '--path', eprj3Path, '--headless'], {
       encoding: 'utf8',
-      timeout: 30000,
+      timeout: 60000,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     const opened = parseCliJson<{ ok?: boolean; value?: { sessionId?: string } }>(openOut);
@@ -172,31 +180,35 @@ export function runOptionalDesktopHeadlessDrc(
             continue;
           }
         }
-        const drc = await eda.pcb_Drc.checkDetailed({ strict: false, includeUnconnected: false, includeUnrouted: false });
+        const drc = await eda.pcb_Drc.checkDetailed({ strict: false });
         const list = Array.isArray(drc)
           ? drc
-          : (Array.isArray(drc?.list)
-              ? drc.list
-              : (Array.isArray(drc?.violations)
-                  ? drc.violations
-                  : (Array.isArray(drc?.failedItems)
-                      ? drc.failedItems
-                      : (Array.isArray(drc?.errors) ? drc.errors : []))));
+          : (Array.isArray(drc?.violations)
+              ? drc.violations
+              : (Array.isArray(drc?.errors)
+                  ? drc.errors
+                  : (Array.isArray(drc?.list)
+                      ? drc.list
+                      : (Array.isArray(drc?.failedItems) ? drc.failedItems : []))));
         const passed = typeof drc === 'boolean'
           ? drc
           : (typeof drc?.passed === 'boolean'
               ? drc.passed
-              : (drc?.state === 'failed' ? false : list.length === 0));
+              : (typeof drc?.ok === 'boolean'
+                  ? drc.ok
+                  : (drc?.state === 'failed' ? false : list.length === 0)));
         if (!passed || list.length > 0) allPassed = false;
         totalViolations += list.length;
         details.push({ name: pcb.name, opened: true, passed, violations: list.length });
       }
       return { boardsCount: boards.length, totalViolations, allPassed, details };
     `;
+    const tmpScriptPath = path.join(tmpScriptDir, 'drc-invoke.js');
+    fs.writeFileSync(tmpScriptPath, invokeScript, 'utf8');
     const invOut = execFileSync(
       status.executable,
-      ['invoke', '--session', sessionId, '--code', invokeScript],
-      { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] },
+      ['invoke', '--session', sessionId, '--code-file', tmpScriptPath],
+      { encoding: 'utf8', timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] },
     );
     const parsed = parseCliJson<{
       ok?: boolean;
@@ -223,6 +235,11 @@ export function runOptionalDesktopHeadlessDrc(
       } catch {
         // Ignore cleanup failures
       }
+    }
+    try {
+      fs.rmSync(tmpScriptDir, { recursive: true, force: true });
+    } catch {
+      // Ignore cleanup failures
     }
   }
 }

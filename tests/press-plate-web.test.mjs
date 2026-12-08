@@ -312,7 +312,7 @@ test('TC9 — 3D Sandwich Scene Payload, Native JLCEDA Pro .eext Extension & --e
       const argsLog = path.join(out, 'mock-args.jsonl');
       fs.writeFileSync(
         mockBin,
-        `#!/usr/bin/env node
+        `#!${process.execPath}
 import fs from 'node:fs';
 const args = process.argv.slice(2);
 fs.appendFileSync(${JSON.stringify(argsLog)}, JSON.stringify(args) + '\\n');
@@ -324,6 +324,7 @@ if (args[0] === 'open') {
   process.exit(0);
 }
 if (args[0] === 'invoke') {
+  if (!args.includes('--code-file')) { console.error('Missing --code-file'); process.exit(2); }
   console.log('GTK log\\n{"ok":true,"value":{"boardsCount":2,"totalViolations":0,"allPassed":true,"details":[]}}');
   process.exit(0);
 }
@@ -348,6 +349,7 @@ process.exit(0);
       assert.equal(mockVer.desktopDrc.boardsCount, 2);
       const loggedCalls = fs.readFileSync(argsLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
       assert.ok(loggedCalls.some((a) => a[0] === 'open' && a[1] === '--path' && a.includes('--headless')));
+      assert.ok(loggedCalls.some((a) => a[0] === 'invoke' && a.includes('--code-file')));
       assert.ok(loggedCalls.some((a) => a[0] === 'session' && a[1] === 'close' && a.includes('--destroy')));
     } finally {
       fs.rmSync(out, { recursive: true, force: true });
