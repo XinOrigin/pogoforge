@@ -186,11 +186,28 @@ for (const pcbInfo of result.pcbs) {
         : Array.isArray(dr?.errors)
           ? dr.errors
           : [];
-      entry.drcDetailed = dr
+      const totalCount = typeof dr?.totalCount === 'number' ? dr.totalCount : viols.length;
+      const failedItems = typeof dr?.failedItems === 'number' ? dr.failedItems : 0;
+      const state = dr && typeof dr === 'object' ? dr.state : undefined;
+      const effectiveViolations = Math.max(viols.length, totalCount);
+      const passed = typeof dr === 'boolean'
+        ? dr
+        : (typeof dr?.passed === 'boolean'
+            ? dr.passed
+            : (typeof dr?.ok === 'boolean'
+                ? dr.ok
+                : (state === 'failed' || state === 'incomplete' || state === 'notChecked' || state === 'checking'
+                    ? false
+                    : effectiveViolations === 0 && failedItems === 0)));
+      entry.drcDetailed = dr !== undefined && dr !== null
         ? {
-            passed: dr.passed ?? dr.ok ?? viols.length === 0,
-            violationCount: viols.length,
+            passed,
+            state: state ?? null,
+            totalCount,
+            failedItems,
+            violationCount: effectiveViolations,
             sample: viols.slice(0, 10),
+            ...(passed && effectiveViolations === 0 ? {} : { raw: compactDfmValue(dr) }),
           }
         : null;
     }

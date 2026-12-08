@@ -180,7 +180,17 @@ export function runOptionalDesktopHeadlessDrc(
             continue;
           }
         }
-        const drc = await eda.pcb_Drc.checkDetailed({ strict: false });
+        await sleep(1200);
+        let drc = await eda.pcb_Drc.checkDetailed({ strict: false });
+        for (let retry = 0; retry < 3; retry++) {
+          const st = drc && typeof drc === 'object' ? drc.state : undefined;
+          if (st === 'checking' || st === 'notChecked' || drc == null || drc === false) {
+            await sleep(800);
+            drc = await eda.pcb_Drc.checkDetailed({ strict: false });
+          } else {
+            break;
+          }
+        }
         const list = Array.isArray(drc)
           ? drc
           : (Array.isArray(drc?.violations)
@@ -190,16 +200,35 @@ export function runOptionalDesktopHeadlessDrc(
                   : (Array.isArray(drc?.list)
                       ? drc.list
                       : (Array.isArray(drc?.failedItems) ? drc.failedItems : []))));
+        const totalCount = typeof drc?.totalCount === 'number' ? drc.totalCount : list.length;
+        const failedItemsCount = typeof drc?.failedItems === 'number'
+          ? drc.failedItems
+          : (Array.isArray(drc?.failedItems) ? drc.failedItems.length : 0);
+        const state = drc && typeof drc === 'object' ? drc.state : undefined;
+        const effectiveViolations = Math.max(list.length, totalCount);
         const passed = typeof drc === 'boolean'
           ? drc
           : (typeof drc?.passed === 'boolean'
               ? drc.passed
               : (typeof drc?.ok === 'boolean'
                   ? drc.ok
-                  : (drc?.state === 'failed' ? false : list.length === 0)));
-        if (!passed || list.length > 0) allPassed = false;
-        totalViolations += list.length;
-        details.push({ name: pcb.name, opened: true, passed, violations: list.length });
+                  : (state === 'failed' || state === 'incomplete' || state === 'notChecked' || state === 'checking'
+                      ? false
+                      : effectiveViolations === 0 && failedItemsCount === 0)));
+        if (!passed || effectiveViolations > 0) allPassed = false;
+        totalViolations += effectiveViolations;
+        const detail = { name: pcb.name, opened: true, passed, violations: effectiveViolations };
+        if (state !== undefined) detail.state = state;
+        if (typeof drc?.totalCount === 'number') detail.totalCount = drc.totalCount;
+        if (typeof drc?.failedItems === 'number') detail.failedItems = drc.failedItems;
+        if (!passed || effectiveViolations > 0) {
+          detail.drcType = typeof drc;
+          detail.drcKeys = drc && typeof drc === 'object' ? Object.keys(drc) : [];
+          detail.rawPreview = typeof drc === 'object' && drc !== null
+            ? JSON.stringify(drc).slice(0, 600)
+            : String(drc);
+        }
+        details.push(detail);
       }
       return { boardsCount: boards.length, totalViolations, allPassed, details };
     `;

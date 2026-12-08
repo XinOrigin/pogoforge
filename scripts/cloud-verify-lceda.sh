@@ -230,8 +230,8 @@ run_real_engine_case() {
       };
 
       if (!item.opened) failures.push(`${item.name}: failed to open in headless editor`);
-      if (!item.drcDetailed || item.drcDetailed.violationCount !== 0) {
-        failures.push(`${item.name}: native EasyEDA Pro DRC violations=${item.drcDetailed?.violationCount} sample=${JSON.stringify(item.drcDetailed?.sample || []).slice(0, 300)}`);
+      if (!item.drcDetailed || !item.drcDetailed.passed || item.drcDetailed.violationCount !== 0) {
+        failures.push(`${item.name}: native EasyEDA Pro DRC passed=${item.drcDetailed?.passed} state=${item.drcDetailed?.state} violations=${item.drcDetailed?.violationCount} sample=${JSON.stringify(item.drcDetailed?.sample || item.drcDetailed?.raw || []).slice(0, 500)}`);
       }
 
       if (item.gerber && item.gerber.base64) {
