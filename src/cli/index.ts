@@ -380,17 +380,25 @@ function main(): number {
       });
       let desktopDrc: ReturnType<typeof runOptionalDesktopHeadlessDrc> | undefined;
       if (parsed.data['eda-drc']) {
-        const fixtureRoot = path.resolve(target);
-        const manifestFile = fs
-          .readdirSync(fixtureRoot, { withFileTypes: true })
-          .filter((d) => d.isDirectory())
-          .flatMap((d) => {
-            const sub = path.join(fixtureRoot, d.name);
-            return fs
-              .readdirSync(sub)
+        const fixtureDir = path.resolve(res.fixtureDir);
+        const directManifest = fs.existsSync(fixtureDir)
+          ? fs
+              .readdirSync(fixtureDir)
               .filter((f) => f.endsWith('.eprj3'))
-              .map((f) => path.join(sub, f));
-          })[0];
+              .map((f) => path.join(fixtureDir, f))[0]
+          : undefined;
+        const manifestFile =
+          directManifest ??
+          fs
+            .readdirSync(path.resolve(target), { withFileTypes: true })
+            .filter((d) => d.isDirectory())
+            .flatMap((d) => {
+              const sub = path.join(path.resolve(target), d.name);
+              return fs
+                .readdirSync(sub)
+                .filter((f) => f.endsWith('.eprj3'))
+                .map((f) => path.join(sub, f));
+            })[0];
         if (manifestFile) {
           desktopDrc = runOptionalDesktopHeadlessDrc(manifestFile);
         }

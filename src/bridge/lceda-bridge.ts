@@ -119,6 +119,16 @@ export function runOptionalDesktopFormatValidate(
  * on every board inside a forged `.eprj3` fixture project, then close the headless session.
  * Gracefully degrades to `{ ran: false, ok: true }` when `lceda-pro` is not installed locally.
  */
+function parseCliJson<T>(raw: string): T {
+  const trimmed = raw.trim();
+  const idx = trimmed.indexOf('{');
+  const end = trimmed.lastIndexOf('}');
+  if (idx < 0 || end < idx) {
+    throw new Error(`No JSON payload found in CLI output: ${trimmed.slice(0, 120)}`);
+  }
+  return JSON.parse(trimmed.slice(idx, end + 1)) as T;
+}
+
 export function runOptionalDesktopHeadlessDrc(
   eprj3Path: string,
   bridge?: LcedaBridgeStatus,
@@ -134,38 +144,52 @@ export function runOptionalDesktopHeadlessDrc(
       timeout: 30000,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    const opened = JSON.parse(openOut) as { ok?: boolean; value?: { sessionId?: string } };
+    const opened = parseCliJson<{ ok?: boolean; value?: { sessionId?: string } }>(openOut);
     sessionId = opened.value?.sessionId ?? null;
     if (!opened.ok || !sessionId) {
       return { ran: true, ok: false, reason: 'Failed to open headless lceda-pro session', raw: opened };
     }
     const invokeScript = `
-      const boards = await eda.dmt_Board.getAllBoardsInfo();
-      const pcbs = await eda.dmt_Pcb.getAllPcbsInfo();
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      let boards = [];
+      let pcbs = [];
+      for (let t = 0; t < 20; t++) {
+        boards = (await eda.dmt_Board.getAllBoardsInfo()) || [];
+        pcbs = (await eda.dmt_Pcb.getAllPcbsInfo()) || [];
+        if (pcbs.length > 0) break;
+        await sleep(300);
+      }
       let totalViolations = 0;
+      let allPassed = pcbs.length > 0;
       const details = [];
       for (const pcb of pcbs) {
         const openedUuid = await eda.dmt_EditorControl.openDocument(pcb.uuid);
-        const drc = await eda.pcb_Drc.checkDetailed(true, false, false);
-        const list = Array.isArray(drc) ? drc : (Array.isArray(drc?.list) ? drc.list : []);
+        if (typeof eda.dmt_EditorControl.waitForDocumentReady === 'function') {
+          await eda.dmt_EditorControl.waitForDocumentReady(pcb.uuid);
+        }
+        const drc = await eda.pcb_Drc.checkDetailed({ strict: false, includeUnconnected: false, includeUnrouted: false });
+        const list = Array.isArray(drc) ? drc : (Array.isArray(drc?.list) ? drc.list : (Array.isArray(drc?.violations) ? drc.violations : []));
+        const passed = typeof drc === 'boolean' ? drc : (typeof drc?.passed === 'boolean' ? drc.passed : list.length === 0);
+        if (!passed) allPassed = false;
         totalViolations += list.length;
-        details.push({ name: pcb.name, opened: Boolean(openedUuid), violations: list.length });
+        details.push({ name: pcb.name, opened: Boolean(openedUuid), passed, violations: list.length });
       }
-      return { boardsCount: boards.length, totalViolations, details };
+      return { boardsCount: boards.length, totalViolations, allPassed, details };
     `;
     const invOut = execFileSync(
       status.executable,
       ['invoke', '--session', sessionId, '--code', invokeScript],
       { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] },
     );
-    const parsed = JSON.parse(invOut) as {
+    const parsed = parseCliJson<{
       ok?: boolean;
-      value?: { boardsCount?: number; totalViolations?: number; details?: unknown[] };
-    };
+      value?: { boardsCount?: number; totalViolations?: number; allPassed?: boolean; details?: unknown[] };
+    }>(invOut);
     const vCount = parsed.value?.totalViolations ?? 0;
+    const allPassed = parsed.value?.allPassed ?? vCount === 0;
     return {
       ran: true,
-      ok: Boolean(parsed.ok && vCount === 0),
+      ok: Boolean(parsed.ok && allPassed && vCount === 0),
       boardsCount: parsed.value?.boardsCount ?? 0,
       violationCount: vCount,
       raw: parsed.value,
@@ -175,7 +199,7 @@ export function runOptionalDesktopHeadlessDrc(
   } finally {
     if (sessionId && status.executable) {
       try {
-        execFileSync(status.executable, ['session', 'close', '--session', sessionId], {
+        execFileSync(status.executable, ['session', 'close', '--session', sessionId, '--destroy'], {
           timeout: 8000,
           stdio: 'ignore',
         });

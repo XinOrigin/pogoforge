@@ -67,7 +67,12 @@ export function emitFixtureProject(
 
   let dutPatchedPcbPath: string | null = null;
   if (options.patchDut && core.dutPatchedContent !== null) {
-    const dest = path.join(outputDir, `${projectName}-dut-patched.epcb2`);
+    const safeDutStem = path.basename(core.safeName.replace(/-fixture$/i, '')) || 'dut';
+    const rootResolved = path.resolve(outputDir);
+    const dest = path.resolve(rootResolved, `${safeDutStem}-dut-patched.epcb2`);
+    if (!dest.startsWith(rootResolved + path.sep) && dest !== rootResolved) {
+      throw new Error(`Unsafe patched DUT output path rejected: ${dest}`);
+    }
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, core.dutPatchedContent, 'utf8');
     dutPatchedPcbPath = dest;

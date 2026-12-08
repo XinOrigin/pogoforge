@@ -35,7 +35,7 @@
     "build": "tsc",
     "build:web": "esbuild src/browser/workbench-core.ts --bundle --format=esm --minify --target=es2020 --outfile=docs/app/pogoforge-web.js",
     "build:eext": "node scripts/build-eext.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p extension/tsconfig.json",
     "test": "npm run build && node --test tests/*.test.mjs",
     "demo": "npm run build && node scripts/demo.mjs",
     "pogoforge": "node dist/cli/index.js"

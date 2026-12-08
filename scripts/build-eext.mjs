@@ -16,13 +16,15 @@ const OUT_EEXT = path.join(ROOT, 'dist/pogoforge-lceda-extension.eext');
 fs.mkdirSync(path.dirname(EXT_DIST_JS), { recursive: true });
 fs.mkdirSync(path.dirname(OUT_EEXT), { recursive: true });
 
-// Bundle extension/src/index.ts into IIFE/CJS-compatible ESM entry with zero Node dependencies
+// Bundle extension/src/index.ts using the official EasyEDA Pro SDK IIFE global export contract
 execFileSync(
   path.join(ROOT, 'node_modules/.bin/esbuild'),
   [
     path.join(EXT_DIR, 'src/index.ts'),
     '--bundle',
-    '--format=cjs',
+    '--platform=browser',
+    '--format=iife',
+    '--global-name=edaEsbuildExportName',
     '--minify',
     '--target=es2020',
     `--outfile=${EXT_DIST_JS}`,
@@ -39,6 +41,7 @@ if (!manifest.name || !manifest.entry || !manifest.headerMenus?.pcb) {
 const files = {
   'extension.json': fs.readFileSync(path.join(EXT_DIR, 'extension.json')),
   'dist/index.js': fs.readFileSync(EXT_DIST_JS),
+  'iframe/workbench.html': fs.readFileSync(path.join(EXT_DIR, 'iframe/workbench.html')),
   'README.md': fs.readFileSync(path.join(EXT_DIR, 'README.md')),
   'LICENSE': fs.readFileSync(path.join(ROOT, 'LICENSE')),
 };

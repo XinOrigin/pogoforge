@@ -942,6 +942,12 @@ export function solveDftPlan(
   if (pcb.stackup.assumedProfile) {
     warnings.push(...pcb.stackup.notes);
   }
+  const parseWarnings = (pcb as ParsedPcb & { parseWarnings?: string[] }).parseWarnings;
+  if (Array.isArray(parseWarnings) && parseWarnings.length > 0) {
+    for (const pw of parseWarnings) {
+      if (!warnings.includes(pw)) warnings.push(pw);
+    }
+  }
 
   const supportPosts = placeSupportPosts(pcb, probes, keepoutModel, totalSpringForceKgf, spec);
   const coveragePct =

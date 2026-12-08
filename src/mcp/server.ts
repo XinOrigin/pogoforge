@@ -139,6 +139,7 @@ server.registerTool(
         },
         bomCsvPath: result.artifacts.bomCsvPath,
         probeMapCsvPath: result.artifacts.probeMapCsvPath,
+        hilManifestPath: result.artifacts.hilManifestPath,
         testScriptPath: result.artifacts.testScriptPath,
         viewerHtmlPath: result.viewerHtmlPath,
         warnings: result.plan.warnings,

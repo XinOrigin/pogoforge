@@ -349,17 +349,17 @@ export function buildInteractiveViewerHtml(opts: ViewerRenderOptions): string {
             ${m3Svg}
           </g>
         </g>
-        <g id="layer-guide">
+        <g id="layer-guide" pointer-events="none">
           ${guidePlateSvg}
         </g>
-        <g id="layer-dut">
+        <g id="layer-dut" pointer-events="none">
           <polygon points="${dutMirroredOutline}" fill="none" stroke="#38d9a9" stroke-width="8" stroke-dasharray="20 10"/>
-          <g id="layer-mlcc">
+          <g id="layer-mlcc" pointer-events="none">
             ${mlccKeepoutsSvg}
           </g>
         </g>
-        <g id="layer-mech">
-          <g id="layer-supports">
+        <g id="layer-mech" pointer-events="none">
+          <g id="layer-supports" pointer-events="none">
             ${supportSvg}
           </g>
           ${centroidSvg}

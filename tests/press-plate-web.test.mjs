@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import vm from 'node:vm';
 import { unzipSync } from 'fflate';
 import { buildFixtureZipBytes, forgeFixtureInBrowser } from '../docs/app/pogoforge-web.js';
 import { forgeFixture, loadProject } from '../dist/index.js';
@@ -204,26 +205,129 @@ test('TC9 — 3D Sandwich Scene Payload, Native JLCEDA Pro .eext Extension & --e
   assert.equal(webCt.scene3d.supportPostsMm.length, 4);
   assert.ok(webCt.scene3d.stlText.startsWith('solid '), 'scene3d must include raw watertight STL mesh');
 
-  // 9B: Official EasyEDA/JLCEDA Pro .eext extension bundle builds & validates
+  // 9B: Official EasyEDA/JLCEDA Pro .eext extension bundle builds, exports official IIFE global, & ACTUALLY EXECUTES in sandbox!
   execFileSync(process.execPath, [path.join(ROOT, 'scripts/build-eext.mjs')], { cwd: ROOT, stdio: 'pipe' });
   const eextPath = path.join(ROOT, 'dist/pogoforge-lceda-extension.eext');
   assert.ok(fs.existsSync(eextPath), '.eext archive must exist');
   const eextEntries = unzipSync(fs.readFileSync(eextPath));
   assert.ok(eextEntries['extension.json'], '.eext must contain extension.json');
+  assert.ok(eextEntries['iframe/workbench.html'], '.eext must bundle local iframe/workbench.html');
   assert.ok(eextEntries['dist/index.js'] && eextEntries['dist/index.js'].length > 50_000, '.eext must bundle pure-JS compiler');
   const extManifest = JSON.parse(new TextDecoder().decode(eextEntries['extension.json']));
   assert.equal(extManifest.name, 'pogoforge-dft-fixture');
+  assert.equal(extManifest.engines.eda, '>=2.2.0');
+  assert.equal(extManifest.categories, 'Other');
   assert.ok(extManifest.headerMenus?.pcb?.length >= 1, 'extension.json must register PCB top menu');
 
-  // 9C: CLI `verify --eda-drc` gracefully degrades offline without crashing
-  const out = mkTmpDir('eda-drc');
-  try {
-    execFileSync(process.execPath, [CLI, 'forge', RA6E2_ZIP, '--profile=bringup', '--pogo=P75', `--out=${out}`], { stdio: 'pipe' });
-    const verOut = execFileSync(process.execPath, [CLI, 'verify', out, '--eda-drc', '--json'], { encoding: 'utf8' });
-    const verParsed = JSON.parse(verOut);
-    assert.equal(verParsed.ok, true);
-    assert.ok(verParsed.desktopDrc && typeof verParsed.desktopDrc.ran === 'boolean');
-  } finally {
-    fs.rmSync(out, { recursive: true, force: true });
-  }
+  // Execute the compiled IIFE bundle inside node:vm against real RA6E2 .epcb2 source!
+  const bundleCode = new TextDecoder().decode(eextEntries['dist/index.js']);
+  const raEpcb2Text = fs.readFileSync(path.join(ROOT, 'fixtures/ra6e2/pcb/PCB1.epcb2'), 'utf8');
+  let savedBlob = null;
+  let savedName = '';
+  const dialogMsgs = [];
+  const iframeCalls = [];
+  const sandbox = {
+    console,
+    TextEncoder,
+    TextDecoder,
+    Uint8Array,
+    Int32Array,
+    Uint32Array,
+    Uint16Array,
+    DataView,
+    ArrayBuffer,
+    Blob,
+    Math,
+    Date,
+    JSON,
+    Map,
+    Set,
+    Promise,
+    Error,
+    eda: {
+      dmt_Pcb: { getCurrentPcbInfo: async () => ({ name: 'RA6E2-Live', uuid: 'u1' }) },
+      sys_FileManager: { getDocumentSource: async () => raEpcb2Text },
+      sys_FileSystem: {
+        saveFile: async (blob, name) => {
+          savedBlob = blob;
+          savedName = name;
+          return true;
+        },
+      },
+      sys_IFrame: {
+        openIFrame: async (htmlPath) => {
+          iframeCalls.push(htmlPath);
+          return true;
+        },
+      },
+      sys_Dialog: { showInformationMessage: async (msg) => { dialogMsgs.push(msg); } },
+      sys_Message: { showToastMessage: () => {} },
+    },
+  };
+  vm.runInNewContext(bundleCode, sandbox);
+  assert.ok(sandbox.edaEsbuildExportName, '.eext IIFE must expose official global edaEsbuildExportName');
+  assert.equal(typeof sandbox.edaEsbuildExportName.forgeBringup, 'function');
+  assert.equal(typeof sandbox.edaEsbuildExportName.forgeIct, 'function');
+  assert.equal(typeof sandbox.edaEsbuildExportName.openWorkbench, 'function');
+  return Promise.all([
+    sandbox.edaEsbuildExportName.forgeBringup(),
+    sandbox.edaEsbuildExportName.openWorkbench(),
+  ]).then(async () => {
+    assert.ok(savedBlob && savedName.endsWith('.zip'), `.eext forgeBringup must save a .zip (got ${savedName}, dialogs=${JSON.stringify(dialogMsgs)})`);
+    const savedBuf = new Uint8Array(await savedBlob.arrayBuffer());
+    const savedFiles = Object.keys(unzipSync(savedBuf));
+    assert.ok(savedFiles.includes('top_press_plate.stl'), '.eext saved ZIP must include 3D top_press_plate.stl');
+    assert.ok(savedFiles.includes('fixture_bom.csv'), '.eext saved ZIP must include fixture_bom.csv');
+    assert.equal(iframeCalls[0], '/iframe/workbench.html', '.eext openWorkbench must open packaged local iframe path');
+
+    // 9C: CLI `verify --eda-drc` gracefully degrades offline without crashing
+    const out = mkTmpDir('eda-drc');
+    try {
+      execFileSync(process.execPath, [CLI, 'forge', RA6E2_ZIP, '--profile=bringup', '--pogo=P75', `--out=${out}`], { stdio: 'pipe' });
+      const verOut = execFileSync(process.execPath, [CLI, 'verify', out, '--eda-drc', '--json'], { encoding: 'utf8' });
+      const verParsed = JSON.parse(verOut);
+      assert.equal(verParsed.ok, true);
+      assert.ok(verParsed.desktopDrc && typeof verParsed.desktopDrc.ran === 'boolean');
+    } finally {
+      fs.rmSync(out, { recursive: true, force: true });
+    }
+
+    // 9D: Security regression — Python docstring injection & --patch-dut path traversal neutralization
+    const secTmp = mkTmpDir('sec-guard');
+    try {
+      const evilProj = path.join(secTmp, 'evil-in');
+      fs.mkdirSync(path.join(evilProj, 'pcb'), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, 'fixtures/ra6e2/pcb/PCB1.epcb2'), path.join(evilProj, 'pcb/PCB1.epcb2'));
+      const canary = path.join(secTmp, 'rce-canary.txt');
+      fs.writeFileSync(
+        path.join(evilProj, 'evil.eprj3'),
+        JSON.stringify({ name: `../../../pwn"""\nopen(${JSON.stringify(canary)},"w").write("1")\n"""`, format: 'folder' }),
+      );
+      const secOut = path.join(secTmp, 'out');
+      const secRes = forgeFixture({
+        inputPath: evilProj,
+        outputDir: secOut,
+        profile: 'bringup',
+        side: 'auto',
+        pogo: 'P75',
+        patchDut: true,
+        untentVias: true,
+      });
+      if (secRes.emitted.dutPatchedPcbPath) {
+        assert.ok(
+          path.resolve(secRes.emitted.dutPatchedPcbPath).startsWith(path.resolve(secOut) + path.sep),
+          'Patched DUT path must never escape outputDir',
+        );
+      }
+      const pyText = fs.readFileSync(secRes.artifacts.testScriptPath, 'utf8');
+      const pyHeader = pyText.slice(0, 400);
+      assert.ok(!pyHeader.includes('open('), 'Python docstring header must sanitize injected open() call');
+      assert.ok(!pyHeader.includes('"""\nopen'), 'Triple-quote breakout must be neutralized');
+      execFileSync('python3', ['-m', 'py_compile', secRes.artifacts.testScriptPath], { stdio: 'pipe' });
+      execFileSync('python3', [secRes.artifacts.testScriptPath, '--dry-run'], { stdio: 'pipe' });
+      assert.equal(fs.existsSync(canary), false, 'Executing generated fixture_test.py must never execute injected payload');
+    } finally {
+      fs.rmSync(secTmp, { recursive: true, force: true });
+    }
+  });
 });

@@ -25,8 +25,22 @@ export interface GeneratedArtifactsInMemory {
 }
 
 function csvEscape(v: string | number): string {
-  const s = String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  let s = String(v);
+  // Neutralize spreadsheet formula injection while keeping numeric/voltage literals like +5V or -1.2 intact
+  if (typeof v === 'string' && (/^[=@\t\r]/.test(s) || /^[+-][A-Za-z_]+\s*\(/.test(s))) {
+    s = `'${s}`;
+  }
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function sanitizePyDocLine(v: string): string {
+  return (
+    String(v)
+      .replace(/[^A-Za-z0-9_.\-\u4e00-\u9fa5 ]+/g, '_')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 80) || 'board'
+  );
 }
 
 /**
@@ -406,11 +420,13 @@ export function buildFixtureArtifactsInMemory(
   const hilManifestJson = JSON.stringify(hilManifest, null, 2) + '\n';
 
   // 4. Executable Python Bring-Up & ICT Continuity/Voltage/Flash Verification Harness
+  const safePyProject = sanitizePyDocLine(projectName);
+  const safePyPcbTitle = sanitizePyDocLine(dutPcb.pcbTitle);
   const testScript = `#!/usr/bin/env python3
 """
 PogoForge Automated Bring-Up & ICT Continuity/Voltage/Flash Verification Harness
-Project: ${projectName} (${plan.profile} / ${spec.series})
-Generated deterministically from ${dutPcb.pcbTitle} (SHA-256: ${dutPcb.sha256.slice(0, 12)})
+Project: ${safePyProject} (${plan.profile} / ${spec.series})
+Generated deterministically from ${safePyPcbTitle} (SHA-256: ${dutPcb.sha256.slice(0, 12)})
 
 Usage:
   python3 fixture_test.py --dry-run                             # Validate manifest, print wiring & flash commands

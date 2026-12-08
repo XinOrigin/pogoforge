@@ -384,7 +384,7 @@ const scenes = [
               <li><b>G2 (25%)</b> 双模式 DFT（真线段 stub 投影 + 禁扎槽孔 + 4 根防弯柱）→ <b>PASS</b></li>
               <li><b>G3 (30%)</b> 真引擎 0 DRC + 4L 108/108 + 1.2mm 狗骨框 + 3D 压板 → <b>PASS</b></li>
               <li><b>G4 (15%)</b> 3D 网页工作台 / 原生 .eext / CLI / 3 层 MCP / 实战 HIL → <b>PASS</b></li>
-              <li><b>G5 (10%)</b> Apache-2.0 全文 + 19 板盲测 + 真引擎云端 CI → <b>PASS</b></li>
+              <li><b>G5 (10%)</b> MIT 开源 + 样例 Apache-2.0/MIT 原文 + 19 板盲测 + 真引擎云端 CI → <b>PASS</b></li>
             </ul>
           </div>
           <div class="card">

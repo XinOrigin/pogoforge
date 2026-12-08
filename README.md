@@ -64,7 +64,7 @@
   - **零 Chrome 依赖的单文件交互式 3 层叠合显微镜 `microscope.html`**（支持鼠标滚轮缩放、拖拽平移与点击探针/排针联动高亮）。
 
 > **30 秒创客下单与组装指引（以 TC1 `RA6E2` 为例，总料费约 ¥35–¥60）**：
-> 1. **PCB 打样**：用嘉立创免费打样券 / ¥5 档下单 `carrier.epcb2`（2L `1.6 mm`）与 `guide_plate.epcb2`（选 `1.2 mm` 板厚，备注“无铜定位框”）；
+> 1. **PCB 打样**：用嘉立创 EDA 专业版打开生成的双板 `.eprj3` 导出 Gerber（或直接从 [Release `v1.0.0`](https://github.com/XinOrigin/pogoforge/releases/tag/v1.0.0) 下载官方已导出的 Gerber ZIP），用免费打样券 / ¥5 档下单 `carrier`（2L `1.6 mm`）与 `guide_plate`（选 `1.2 mm` 板厚，备注“无铜定位框”）；
 > 2. **顶层压板**：将 `top_press_plate.dxf` 激光切 `3.0 mm` 亚克力或将 `top_press_plate.stl` 3D 打印（约 ¥10）；
 > 3. **五金与探针**：按 `fixture_bom.csv` 买 `R75-3W` 针套 + `P75-H2/E2` 探针（10 颗约 ¥8）+ 4 根标准 `M3×15mm` 公母铜柱 + `M3×0.5mm` 垫片与手拧螺母（约 ¥6），手焊针套并拧紧四角铜柱即可一压烧录。
 

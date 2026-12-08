@@ -1309,7 +1309,7 @@ function buildGuidePlateEpcb2Content(
       layerId: LAYER.TOP_SILK,
       x: round3(mmToMil(10)),
       y: round3(layout.carrierHeightMil - mmToMil(3)),
-      text: `FR4 1.6MM LOCATING PLATE (+0.2MM SLIP / D2.0 CNC DOGBONE) | ${projectName}`,
+      text: `FR4 1.2MM LOCATING PLATE (+0.2MM SLIP / D2.0 CNC DOGBONE) | ${projectName}`,
       fontFamily: 'default',
       fontSize: 45,
       strokeWidth: 6,

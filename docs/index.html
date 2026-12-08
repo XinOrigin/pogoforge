@@ -581,12 +581,15 @@
         ? '⚠️ 当前板卡在保守防损伤模式下未生成探针（0 针）— 可一键切换策略重跑'
         : `⚠️ 检测到 ${unrouted} 条网络高密逃逸拥挤 — 可一键切换细探针重跑`;
       $('rbDesc').textContent = `${reasons.join(' ')} 点击下方任意按钮即可在浏览器毫秒级重新编译：`;
+      $('btnRecoverUntent').disabled = $('optUntentVias').checked;
       $('btnRecoverUntent').textContent = $('optUntentVias').checked
         ? '✓ 已开启过孔开窗 (--untent-vias)'
         : '⚡ 一键开启过孔开窗 (--untent-vias) 重跑';
+      $('btnRecoverSmd').disabled = $('optAllowSmd').checked;
       $('btnRecoverSmd').textContent = $('optAllowSmd').checked
         ? '✓ 已允许 SMD 焊盘'
         : '⚡ 允许 SMD 焊盘重跑';
+      $('btnRecoverP50').disabled = $('optPogo').value === 'P50';
       $('btnRecoverP50').textContent = $('optPogo').value === 'P50'
         ? '✓ 当前已是细探针 P50'
         : '⚡ 切换细探针 P50 重跑';
@@ -716,19 +719,22 @@
       return out;
     }
 
+    let loadSeq = 0;
+
     async function handleNormalizedFiles(items) {
       if (!items || items.length === 0) return;
+      loadSeq += 1;
       selectedPcbName = '';
       try {
         if (items.length === 1) {
           const { file } = items[0];
           const lower = file.name.toLowerCase();
-          if (lower.endsWith('.zip') || lower.endsWith('.epro2')) {
+          if (lower.endsWith('.zip') || lower.endsWith('.epro2') || lower.endsWith('.epro')) {
             currentSource = { kind: 'zip', name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
             compileCurrent();
             return;
           }
-          if (lower.endsWith('.epcb2')) {
+          if (lower.endsWith('.epcb2') || lower.endsWith('.json') || lower.endsWith('.epcb')) {
             currentSource = { kind: 'epcb2', name: file.name, content: await file.text() };
             compileCurrent();
             return;
@@ -737,7 +743,12 @@
         const map = new Map();
         for (const { file, relPath } of items) {
           const lower = relPath.toLowerCase();
-          if (lower.endsWith('.epcb2') || lower.endsWith('.eprj3') || lower.endsWith('.esch2')) {
+          if (
+            lower.endsWith('.epcb2') ||
+            lower.endsWith('.eprj3') ||
+            lower.endsWith('.esch2') ||
+            ((lower.endsWith('.epcb') || lower.endsWith('.eprj') || lower.endsWith('.json')) && file.size <= 4 * 1024 * 1024)
+          ) {
             map.set(relPath, await file.text());
           }
         }
@@ -781,20 +792,23 @@
     }
 
     async function loadSample(url, name, preset) {
+      const seq = ++loadSeq;
       selectedPcbName = '';
       setStatus(`⏳ 正在加载真实开源板卡 ${name} 并本地实时编译...`, '');
-      $('optProfile').value = preset.profile;
-      $('optPogo').value = preset.pogo;
-      $('optSide').value = preset.side;
-      $('optUntentVias').checked = preset.untentVias;
-      $('optAllowSmd').checked = false;
       try {
         const resp = await fetch(url);
         if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching ${url}`);
         const bytes = new Uint8Array(await resp.arrayBuffer());
+        if (seq !== loadSeq) return;
+        $('optProfile').value = preset.profile;
+        $('optPogo').value = preset.pogo;
+        $('optSide').value = preset.side;
+        $('optUntentVias').checked = preset.untentVias;
+        $('optAllowSmd').checked = false;
         currentSource = { kind: 'zip', name, bytes };
         compileCurrent();
       } catch (err) {
+        if (seq !== loadSeq) return;
         setStatus(`❌ 加载示例失败：${err?.message || String(err)}`, 'err');
       }
     }

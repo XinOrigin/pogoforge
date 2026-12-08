@@ -6,14 +6,14 @@
   "version": "1.1.0",
   "publisher": "XinOrigin",
   "engines": {
-    "eda": "^2.2.0"
+    "eda": ">=2.2.0"
   },
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/XinOrigin/pogoforge"
   },
-  "categories": "PCB",
+  "categories": "Other",
   "keywords": [
     "DFT",
     "Pogo-Pin",

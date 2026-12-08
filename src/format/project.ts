@@ -62,7 +62,7 @@ export function loadProject(inputPath: string, pcbSelector?: string): ParsedProj
 
   const stat = fs.statSync(abs);
   const lowerAbs = abs.toLowerCase();
-  if (stat.isFile() && (lowerAbs.endsWith('.zip') || lowerAbs.endsWith('.epro2'))) {
+  if (stat.isFile() && (lowerAbs.endsWith('.zip') || lowerAbs.endsWith('.epro2') || lowerAbs.endsWith('.epro'))) {
     const rawBuf = fs.readFileSync(abs);
     const proj = loadProjectFromZipBytes(new Uint8Array(rawBuf), path.basename(abs), pcbSelector);
     proj.projectDir = path.dirname(abs);

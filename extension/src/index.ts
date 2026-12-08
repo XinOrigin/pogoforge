@@ -4,7 +4,11 @@
  * Bundles the 100% pure-JS deterministic PogoForge compiler directly inside the
  * JLCEDA Pro extension sandbox (zero external backend, zero runtime LLM).
  */
-import { buildFixtureZipBytes, forgeFixtureInBrowser } from '../../src/browser/workbench-core.js';
+import {
+  buildFixtureZipBytes,
+  forgeFixtureInBrowser,
+  type BrowserInputSource,
+} from '../../src/browser/workbench-core.js';
 
 interface EdaGlobal {
   sys_FileManager?: {
@@ -68,16 +72,13 @@ async function runInEditorCompile(opts: {
     const pcbInfo = await eda.dmt_Pcb?.getCurrentPcbInfo?.();
     const docSource = await eda.sys_FileManager?.getDocumentSource?.();
 
-    let input:
-      | { kind: 'epcb2'; name: string; text: string }
-      | { kind: 'zip'; name: string; bytes: Uint8Array }
-      | null = null;
+    let input: BrowserInputSource | null = null;
 
     if (typeof docSource === 'string' && docSource.includes('DOCHEAD')) {
       input = {
         kind: 'epcb2',
         name: `${pcbInfo?.name || 'current-pcb'}.epcb2`,
-        text: docSource,
+        content: docSource,
       };
     } else if (eda.sys_FileSystem?.openReadFileDialog) {
       const picked = await eda.sys_FileSystem.openReadFileDialog(['.epcb2', '.zip', '.epro2'], false);
@@ -85,7 +86,7 @@ async function runInEditorCompile(opts: {
       if (!file) return;
       const buf = new Uint8Array(await file.arrayBuffer());
       if (file.name.toLowerCase().endsWith('.epcb2')) {
-        input = { kind: 'epcb2', name: file.name, text: new TextDecoder().decode(buf) };
+        input = { kind: 'epcb2', name: file.name, content: new TextDecoder().decode(buf) };
       } else {
         input = { kind: 'zip', name: file.name, bytes: buf };
       }
@@ -144,7 +145,7 @@ export async function forgeFromFileDialog(): Promise<void> {
 
 export async function openWorkbench(): Promise<void> {
   if (typeof eda !== 'undefined' && eda.sys_IFrame?.openIFrame) {
-    await eda.sys_IFrame.openIFrame(WORKBENCH_URL, 1280, 820, 'pogoforge-workbench');
+    await eda.sys_IFrame.openIFrame('/iframe/workbench.html', 720, 420, 'pogoforge-workbench');
     return;
   }
   if (typeof window !== 'undefined' && typeof window.open === 'function') {
