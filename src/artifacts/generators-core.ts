@@ -1,6 +1,6 @@
 import { milToMm, round3 } from '../format/geometry.js';
 import type { ParsedPcb } from '../format/types.js';
-import type { EmittedFixtureCoreResult } from '../patch/emitter-core.js';
+import { selectGuidePlateThicknessMm, type EmittedFixtureCoreResult } from '../patch/emitter-core.js';
 import type { CarrierLayoutPlan } from '../router/escape-router.js';
 import type { DftPlanResult } from '../solver/dft-solver.js';
 import { compileTopPressPlate, type PressPlateOutputs } from './press-plate.js';
@@ -69,12 +69,23 @@ export function buildFixtureArtifactsInMemory(
   //    press-plate ALWAYS clamps the DUT firmly onto the pogo pins even under +/-10% PCB thickness tolerance!
   //    Fractional working heights (e.g. 13.5 / 15.5 / 24.5 mm) are specified as off-the-shelf standard integer
   //    M3 brass M-F standoffs + M3x0.5mm DIN 988 shim washers.)
-  const CRADLE_THICKNESS_MM = 1.2;
+  const CRADLE_THICKNESS_MM = selectGuidePlateThicknessMm(dutPcb.stackup?.boardThicknessMm);
+  const dutThicknessRaw =
+    typeof dutPcb.stackup?.boardThicknessMm === 'number' &&
+    Number.isFinite(dutPcb.stackup.boardThicknessMm) &&
+    dutPcb.stackup.boardThicknessMm > 0
+      ? dutPcb.stackup.boardThicknessMm
+      : 1.6;
+  const dutNominalMm = Math.abs(dutThicknessRaw - 1.6) <= 0.03 ? 1.6 : round3(dutThicknessRaw);
+  const dutProudMm =
+    Math.abs(dutThicknessRaw - 1.6) <= 0.03 ? 0.4 : round3(Math.max(0, dutThicknessRaw - CRADLE_THICKNESS_MM));
+  const dutDesc = dutNominalMm === 1.6 ? 'standard 1.6mm DUT' : `${dutNominalMm}mm DUT`;
+  const cradleLabel = CRADLE_THICKNESS_MM.toFixed(1);
   const standoffTargetMm = spec.supportPostHeightMm; // Exact target Z working height (e.g. 13.5 / 15.5 / 24.5 mm)
   const standoffIntMm = Math.floor(standoffTargetMm);
   const standoffShimMm = round3(standoffTargetMm - standoffIntMm);
   const hasShim = standoffShimMm >= 0.05;
-  const studLenMm = Math.ceil(CRADLE_THICKNESS_MM + pressPlate.stats.thicknessMm + 6.4); // 1.2mm cradle + 3–4mm press-plate + M3 nut engagement (~11–12 mm)
+  const studLenMm = Math.ceil(CRADLE_THICKNESS_MM + pressPlate.stats.thicknessMm + 6.4); // cradle + 3–4mm press-plate + M3 nut engagement (~11–12 mm)
   const crownProbes = plan.probes.filter((p) => p.recommendedTip === spec.pogoCrownPart);
   const spearProbes = plan.probes.filter((p) => p.recommendedTip !== spec.pogoCrownPart);
 
@@ -104,11 +115,11 @@ export function buildFixtureArtifactsInMemory(
       2,
       'JLCPCB_PCB_FAB',
       'PCB',
-      `FR4 Locating Cradle (${emitted.guidePlateStats.cavityShape}, 0-Cu 1.2mm FR4, ${layout.carrierWidthMm}x${layout.carrierHeightMm}mm)`,
-      'JLCPCB-PCB-0CU-1.2MM',
+      `FR4 Locating Cradle (${emitted.guidePlateStats.cavityShape}, 0-Cu ${cradleLabel}mm FR4, ${layout.carrierWidthMm}x${layout.carrierHeightMm}mm)`,
+      `JLCPCB-PCB-0CU-${cradleLabel}MM`,
       1,
       'PCB2',
-      `0-copper 1.2mm FR4 locating cradle (add note "mechanical jig, no copper" in JLCPCB order); leaves standard 1.6mm DUT standing 0.4mm proud for positive clamping; ${cradleCostTierNote}; +0.20mm CNC slip fit, ${emitted.guidePlateStats.dogboneCornerCount}x Ø2.0mm dogbones (min throat ${emitted.guidePlateStats.minDogboneThroatMm}mm), cavity ${emitted.guidePlateStats.cavityWidthMm}x${emitted.guidePlateStats.cavityHeightMm}mm`,
+      `0-copper ${cradleLabel}mm FR4 locating cradle (add note "mechanical jig, no copper" in JLCPCB order); leaves ${dutDesc} standing ${dutProudMm}mm proud for positive clamping; ${cradleCostTierNote}; +0.20mm CNC slip fit, ${emitted.guidePlateStats.dogboneCornerCount}x Ø2.0mm dogbones (min throat ${emitted.guidePlateStats.minDogboneThroatMm}mm), cavity ${emitted.guidePlateStats.cavityWidthMm}x${emitted.guidePlateStats.cavityHeightMm}mm`,
     ],
     [
       3,
@@ -174,8 +185,8 @@ export function buildFixtureArtifactsInMemory(
     4,
     'MH1 MH2 MH3 MH4',
     hasShim
-      ? `Female bottom bolts to carrier PCB (Z=0); standard off-the-shelf M3x${standoffIntMm}mm brass standoff + 1x M3x${standoffShimMm}mm shim washer hits exact ${standoffTargetMm}mm Z-stackup (aligns 1.2mm FR4 cradle flush with DUT underside at Z=${spec.workingHeightMm}mm so 1.6mm DUT stands 0.4mm proud for positive clamping); ${studLenMm}mm M3 male stud passes through 1.2mm cradle + ${pressPlate.stats.thicknessMm}mm press-plate`
-      : `Female bottom bolts to carrier PCB (Z=0); ${standoffIntMm}mm body aligns 1.2mm FR4 locating cradle flush with DUT underside at Z=${spec.workingHeightMm}mm (1.6mm DUT stands 0.4mm proud for positive clamping); ${studLenMm}mm M3 male stud passes through 1.2mm cradle + ${pressPlate.stats.thicknessMm}mm press-plate`,
+      ? `Female bottom bolts to carrier PCB (Z=0); standard off-the-shelf M3x${standoffIntMm}mm brass standoff + 1x M3x${standoffShimMm}mm shim washer hits exact ${standoffTargetMm}mm Z-stackup (aligns ${cradleLabel}mm FR4 cradle flush with DUT underside at Z=${spec.workingHeightMm}mm so ${dutNominalMm}mm DUT stands ${dutProudMm}mm proud for positive clamping); ${studLenMm}mm M3 male stud passes through ${cradleLabel}mm cradle + ${pressPlate.stats.thicknessMm}mm press-plate`
+      : `Female bottom bolts to carrier PCB (Z=0); ${standoffIntMm}mm body aligns ${cradleLabel}mm FR4 locating cradle flush with DUT underside at Z=${spec.workingHeightMm}mm (${dutNominalMm}mm DUT stands ${dutProudMm}mm proud for positive clamping); ${studLenMm}mm M3 male stud passes through ${cradleLabel}mm cradle + ${pressPlate.stats.thicknessMm}mm press-plate`,
   ]);
   if (hasShim) {
     bomRows.push([
@@ -212,7 +223,7 @@ export function buildFixtureArtifactsInMemory(
       hasShim ? `M3x${standoffIntMm}mm-NYLON + ${standoffShimMm}mm shim` : `M3x${standoffIntMm}mm-NYLON`,
       plan.supportPosts.length,
       plan.supportPosts.map((s) => s.id).join(' '),
-      `Mounts to carrier PCB underside via M3x6mm screws${hasShim ? ` (+ 1x M3x${standoffShimMm}mm shim washer)` : ''} and rises through open 1.2mm cradle cavity to back DUT underside (${spec.workingHeightMm}mm working height); IPC-9704 anti-deflection backing`,
+      `Mounts to carrier PCB underside via M3x6mm screws${hasShim ? ` (+ 1x M3x${standoffShimMm}mm shim washer)` : ''} and rises through open ${cradleLabel}mm cradle cavity to back DUT underside (${spec.workingHeightMm}mm working height); IPC-9704 anti-deflection backing`,
     ]);
   }
   if (layout.probes.length > 0) {
@@ -226,7 +237,7 @@ export function buildFixtureArtifactsInMemory(
       'CAD:top_press_plate.dxf/.stl/.scad',
       1,
       'PLATE1',
-      `Laser-cut / CNC / 3D-print from included top_press_plate.dxf/.stl/.scad (watertight manifold, drilled Ø${pressPlate.stats.mountingHoleDiameterMm}mm to MH1..MH4); positively clamps 1.6mm DUT standing 0.4mm proud of 1.2mm FR4 cradle, counters ${plan.mechanics.totalSpringForceKgf} kgf spring ejection force (>=2x safety margin: ${reqClampKgf} kgf)`,
+      `Laser-cut / CNC / 3D-print from included top_press_plate.dxf/.stl/.scad (watertight manifold, drilled Ø${pressPlate.stats.mountingHoleDiameterMm}mm to MH1..MH4); positively clamps ${dutNominalMm}mm DUT standing ${dutProudMm}mm proud of ${cradleLabel}mm FR4 cradle, counters ${plan.mechanics.totalSpringForceKgf} kgf spring ejection force (>=2x safety margin: ${reqClampKgf} kgf)`,
     ]);
     bomRows.push([
       itemNo++,
@@ -414,6 +425,7 @@ export function buildFixtureArtifactsInMemory(
     pogoMinPitchMm: spec.minPitchMm,
     mirrorResidualMaxMm: emitted.mirrorResidualMaxMm,
     ipcToleranceStackupMm: plan.mechanics.ipcToleranceStackupMm,
+    guidePlateThicknessMm: CRADLE_THICKNESS_MM,
     pinoutSafety: layout.pinoutSafety,
     powerRails,
     groundReferences: gndProbes,

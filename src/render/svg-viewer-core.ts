@@ -104,26 +104,113 @@ export function buildInteractiveViewerHtml(opts: ViewerRenderOptions): string {
 
   const denseProbes = layout.probes.length > 30;
   const labelFontSize = denseProbes ? 24 : 34;
+  interface LabelBox {
+    x0: number;
+    y0: number;
+    x1: number;
+    y1: number;
+  }
+  const boxesOverlap = (a: LabelBox, b: LabelBox): boolean =>
+    a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+  const overlapArea = (a: LabelBox, b: LabelBox): number => {
+    const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+    const oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+    return ox > 0 && oy > 0 ? ox * oy : 0;
+  };
+  const estimateTextBox = (
+    tx: number,
+    ty: number,
+    anchor: 'start' | 'end' | 'middle',
+    text: string,
+    fontSize: number,
+  ): LabelBox => {
+    const w = text.length * fontSize * 0.62;
+    const h = fontSize * 0.9;
+    const x0 = anchor === 'start' ? tx : anchor === 'end' ? tx - w : tx - w / 2;
+    return { x0: x0 - 4, y0: ty - h - 2, x1: x0 + w + 4, y1: ty + fontSize * 0.2 + 2 };
+  };
+  // Seed collision boxes with probe pads so labels do not sit across neighboring pads
+  const placedLabelBoxes: LabelBox[] = layout.probes.map((p) => {
+    const cx = sx(p.x);
+    const cy = sy(p.y);
+    const r = round3(p.padDiameterMil / 2) + 4;
+    return { x0: cx - r, y0: cy - r, x1: cx + r, y1: cy + r };
+  });
   const probesSvg = layout.probes
     .map((p, idx) => {
       const rPad = round3(p.padDiameterMil / 2);
       const rDrill = round3(p.drillMil / 2);
       const rHit = round3(Math.max(rPad + 14, 38));
       const rRing = round3(rPad + 20);
-      const ox = idx % 2 === 0 ? rPad + 10 : -(rPad + 10);
-      const oy = idx % 4 < 2 ? -rPad - 8 : rPad + labelFontSize;
-      const anchor = idx % 2 === 0 ? 'start' : 'end';
+      const cx = sx(p.x);
+      const cy = sy(p.y);
+      const dX = rPad + 10;
+      const dYTop = -rPad - 8;
+      const dYBot = rPad + labelFontSize;
+      const rowStep = Math.round(labelFontSize * 1.25);
+      const baseCands: Array<{ ox: number; oy: number; anchor: 'start' | 'end' | 'middle' }> = [
+        { ox: dX, oy: dYTop, anchor: 'start' },
+        { ox: -dX, oy: dYBot, anchor: 'end' },
+        { ox: -dX, oy: dYTop, anchor: 'end' },
+        { ox: dX, oy: dYBot, anchor: 'start' },
+        { ox: 0, oy: dYTop - 4, anchor: 'middle' },
+        { ox: 0, oy: dYBot + 4, anchor: 'middle' },
+        { ox: dX + 18, oy: Math.round(labelFontSize * 0.35), anchor: 'start' },
+        { ox: -(dX + 18), oy: Math.round(labelFontSize * 0.35), anchor: 'end' },
+        { ox: 0, oy: dYTop - rowStep, anchor: 'middle' },
+        { ox: 0, oy: dYBot + rowStep, anchor: 'middle' },
+        { ox: dX, oy: dYTop - rowStep, anchor: 'start' },
+        { ox: -dX, oy: dYTop - rowStep, anchor: 'end' },
+        { ox: dX, oy: dYBot + rowStep, anchor: 'start' },
+        { ox: -dX, oy: dYBot + rowStep, anchor: 'end' },
+        { ox: 0, oy: dYTop - rowStep * 2, anchor: 'middle' },
+        { ox: 0, oy: dYBot + rowStep * 2, anchor: 'middle' },
+        { ox: dX, oy: dYTop - rowStep * 2, anchor: 'start' },
+        { ox: -dX, oy: dYTop - rowStep * 2, anchor: 'end' },
+        { ox: dX, oy: dYBot + rowStep * 2, anchor: 'start' },
+        { ox: -dX, oy: dYBot + rowStep * 2, anchor: 'end' },
+        { ox: dX * 2 + 24, oy: dYTop, anchor: 'start' },
+        { ox: -(dX * 2 + 24), oy: dYBot, anchor: 'end' },
+      ];
+      const rot = idx % 4;
+      const ordered = [...baseCands.slice(rot, 4), ...baseCands.slice(0, rot), ...baseCands.slice(4)];
+      const denseHidden = denseProbes && idx % 2 === 1;
+      let chosen = ordered[0]!;
+      let chosenBox = estimateTextBox(cx + chosen.ox, cy + chosen.oy, chosen.anchor, p.probeRef, labelFontSize);
+      let bestScore = Infinity;
+      for (const cand of ordered) {
+        const tx = round3(cx + cand.ox);
+        const ty = round3(cy + cand.oy);
+        const box = estimateTextBox(tx, ty, cand.anchor, p.probeRef, labelFontSize);
+        let penalty = 0;
+        for (const obs of placedLabelBoxes) {
+          if (boxesOverlap(box, obs)) penalty += overlapArea(box, obs) + 500;
+        }
+        if (box.x0 < vbX || box.x1 > vbX + vbW || box.y0 < vbY || box.y1 > vbY + vbH) {
+          penalty += 10000;
+        } else if (box.x0 < 0 || box.x1 > W || box.y0 < 0 || box.y1 > H) {
+          penalty += 200;
+        }
+        if (penalty < bestScore) {
+          bestScore = penalty;
+          chosen = cand;
+          chosenBox = box;
+          if (penalty === 0) break;
+        }
+      }
+      if (!denseHidden) {
+        placedLabelBoxes.push(chosenBox);
+      }
       const xMm = round3(milToMm(p.x)).toFixed(2);
       const yMm = round3(milToMm(p.y)).toFixed(2);
       const hdrList = headersByProbeRef.get(p.probeRef) ?? headersByNet.get(p.netName) ?? [];
       const hdrText = hdrList.length > 0 ? hdrList.join(', ') : 'N/A';
-      const denseHidden = denseProbes && idx % 2 === 1;
       return `<g class="probe clickable" data-ref="${esc(p.probeRef)}" data-net="${esc(p.netName)}" data-x="${xMm}" data-y="${yMm}" data-header="${esc(hdrText)}" data-side="${esc(p.probedSide)}">
-        <circle class="hl-ring" cx="${sx(p.x)}" cy="${sy(p.y)}" r="${rRing}" fill="none" stroke="#38bdf8" stroke-width="10"/>
-        <circle class="hit-area" cx="${sx(p.x)}" cy="${sy(p.y)}" r="${rHit}" fill="transparent"/>
-        <circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="${rPad}" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
-        <circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="${rDrill}" fill="#0b0f17"/>
-        <text class="probe-label svg-label${denseHidden ? ' dense-hidden' : ''}" x="${round3(sx(p.x) + ox)}" y="${round3(sy(p.y) + oy)}" text-anchor="${anchor}" font-size="${labelFontSize}" fill="#ffe066" font-family="monospace">${esc(p.probeRef)}</text>
+        <circle class="hl-ring" cx="${cx}" cy="${cy}" r="${rRing}" fill="none" stroke="#38bdf8" stroke-width="10"/>
+        <circle class="hit-area" cx="${cx}" cy="${cy}" r="${rHit}" fill="transparent"/>
+        <circle cx="${cx}" cy="${cy}" r="${rPad}" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+        <circle cx="${cx}" cy="${cy}" r="${rDrill}" fill="#0b0f17"/>
+        <text class="probe-label svg-label${denseHidden ? ' dense-hidden' : ''}" x="${round3(cx + chosen.ox)}" y="${round3(cy + chosen.oy)}" text-anchor="${chosen.anchor}" font-size="${labelFontSize}" fill="#ffe066" font-family="monospace">${esc(p.probeRef)}</text>
         <title>${esc(p.probeRef)} | ${esc(p.netName)} | Carrier (${xMm}, ${yMm}) mm | Header ${esc(hdrText)} | ${esc(p.probedSide)}</title>
       </g>`;
     })
@@ -161,10 +248,13 @@ export function buildInteractiveViewerHtml(opts: ViewerRenderOptions): string {
     .join('\n');
 
   const m3Svg = layout.mountingHoles
-    .map(
-      (m) =>
-        `<g><circle cx="${sx(m.x)}" cy="${sy(m.y)}" r="${round3(m.padMil / 2)}" fill="none" stroke="#adb5bd" stroke-width="5" stroke-dasharray="14 8"/><circle cx="${sx(m.x)}" cy="${sy(m.y)}" r="${round3(m.drillMil / 2)}" fill="#0b0f17" stroke="#f8f9fa" stroke-width="4"/><text class="svg-label" x="${sx(m.x) + 75}" y="${sy(m.y) + 12}" font-size="34" fill="#ced4da" font-family="monospace">${esc(m.id)}</text></g>`,
-    )
+    .map((m) => {
+      const rCourtyard = round3(m.padMil / 2);
+      const mx = sx(m.x);
+      const my = sy(m.y);
+      const labelY = m.y > H / 2 ? round3(my - rCourtyard - 18) : round3(my + rCourtyard + 42);
+      return `<g><circle cx="${mx}" cy="${my}" r="${rCourtyard}" fill="none" stroke="#adb5bd" stroke-width="5" stroke-dasharray="14 8"/><circle cx="${mx}" cy="${my}" r="${round3(m.drillMil / 2)}" fill="#0b0f17" stroke="#f8f9fa" stroke-width="4"/><text class="svg-label" x="${mx}" y="${labelY}" text-anchor="middle" font-size="34" fill="#ced4da" font-family="monospace">${esc(m.id)}</text></g>`;
+    })
     .join('\n');
 
   const cavityPtsSvg = emitted.guidePlateStats.cavityVerticesMil

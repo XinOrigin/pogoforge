@@ -389,7 +389,7 @@
         </div>
 
         <div class="tab-pane" id="tab-microscope">
-          <iframe id="microFrame" class="micro-frame" title="Live PogoForge Interactive Microscope"></iframe>
+          <iframe id="microFrame" class="micro-frame" sandbox="allow-scripts" title="Live PogoForge Interactive Microscope"></iframe>
         </div>
 
         <div class="tab-pane" id="tab-bom">
@@ -555,7 +555,12 @@
 
     function renderCsvTable(tableEl, csvText) {
       const rows = parseCsvLines(csvText || '');
-      const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const escHtml = (s) => String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
       const thead = rows[0] ? `<thead><tr>${rows[0].map((c) => `<th>${escHtml(c)}</th>`).join('')}</tr></thead>` : '';
       const tbody = `<tbody>${rows.slice(1).map((r) => `<tr>${r.map((c) => `<td>${escHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody>`;
       tableEl.innerHTML = thead + tbody;
@@ -599,9 +604,13 @@
     function updateMultiPcbPicker(res) {
       const names = res.pcbNames || res.availablePcbs || [];
       if (names.length > 1) {
-        optPcbName.innerHTML = names
-          .map((n) => `<option value="${n.replace(/"/g, '&quot;')}">${n.replace(/</g, '&lt;')}</option>`)
-          .join('');
+        optPcbName.innerHTML = '';
+        for (const n of names) {
+          const opt = document.createElement('option');
+          opt.value = n;
+          opt.textContent = n;
+          optPcbName.appendChild(opt);
+        }
         optPcbName.value = res.pcbTitle;
         selectedPcbName = res.pcbTitle;
         pcbPickerRow.classList.add('visible');
@@ -899,6 +908,8 @@
       runCyber();
     } else if (demoParam !== 'none') {
       runRa6e2();
+    } else {
+      setStatus('就绪：已跳过自动加载（demo=none），请拖入 .zip/.eprj3/.epcb2 或点击上方示例按钮开始编译。');
     }
   </script>
 </body>

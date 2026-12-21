@@ -189,6 +189,27 @@ function encodeFramesToMp4(frameDir, fps, outPath) {
   );
 }
 
+async function captureWorkbenchHeroClip(cdp) {
+  return cdp.evalJs(`(() => {
+    const wb = document.getElementById('workbench')?.getBoundingClientRect();
+    const rs = document.getElementById('resultSection')?.getBoundingClientRect();
+    const nextSec = document.querySelector('h2.sec')?.getBoundingClientRect();
+    if (!wb || !rs) return null;
+    const x = Math.max(0, Math.floor(wb.left - 12));
+    const y = Math.max(0, Math.floor(rs.top - 16));
+    const right = Math.min(window.innerWidth, Math.ceil(wb.right + 12));
+    const safeBottom = nextSec ? Math.min(wb.bottom + 8, nextSec.top - 10) : wb.bottom + 8;
+    const bottom = Math.min(window.innerHeight, Math.ceil(safeBottom));
+    return {
+      x: x + Math.round(window.scrollX),
+      y: y + Math.round(window.scrollY),
+      width: Math.max(1, right - x),
+      height: Math.max(1, bottom - y),
+      scale: 1,
+    };
+  })()`);
+}
+
 async function main() {
   const { server, port } = await startStaticServer(DOCS_DIR);
   const cdp = await launchChromeCdp();
@@ -210,11 +231,11 @@ async function main() {
     const raSt = await waitForBoardReady(cdp.evalJs, 'RA6E2', 9);
     console.log(`[3D Capture] RA6E2 auto-loaded cleanly (${raSt.total} probes).`);
 
-    // Scroll cleanly so workbench KPIs + 3D viewer fill the 1920x1080 viewport nicely
+    // Scroll cleanly so top 66px stays open for video HUD bar and bottom stays above lower page section
     await cdp.evalJs(`(() => {
       const el = document.getElementById('resultSection');
       if (el) el.scrollIntoView({ behavior: 'instant', block: 'start' });
-      window.scrollBy(0, -18);
+      window.scrollBy(0, -66);
       window.__pogoforge3d.setAnimate(false);
       window.__pogoforge3d.setView({ yaw: 0.62, pitch: 0.50, zoom: 1.08 });
       window.__pogoforge3d.setExplode(58);
@@ -222,10 +243,11 @@ async function main() {
     })()`);
     await sleep(120);
 
-    // Save Hero PNG for TC1 RA6E2
-    const tc1Shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+    // Save Hero PNG for TC1 RA6E2, tightly cropped to workbench bounds (no lower section bleed)
+    const tc1Clip = await captureWorkbenchHeroClip(cdp);
+    const tc1Shot = await cdp.send('Page.captureScreenshot', tc1Clip ? { format: 'png', clip: tc1Clip } : { format: 'png' });
     fs.writeFileSync(IMG_TC1, Buffer.from(tc1Shot.data, 'base64'));
-    console.log(`[3D Capture] Saved ${IMG_TC1}`);
+    console.log(`[3D Capture] Saved ${IMG_TC1}${tc1Clip ? ` (${tc1Clip.width}x${tc1Clip.height})` : ''}`);
 
     // Record smooth 15fps animated RA6E2 3D clamp & orbit clip (~10s = 150 frames -> 30fps smooth output)
     const dir1 = path.join(tmpFrames, 'ra6e2');
@@ -260,7 +282,7 @@ async function main() {
     await cdp.evalJs(`(() => {
       const el = document.getElementById('resultSection');
       if (el) el.scrollIntoView({ behavior: 'instant', block: 'start' });
-      window.scrollBy(0, -18);
+      window.scrollBy(0, -66);
       window.__pogoforge3d.setAnimate(false);
       window.__pogoforge3d.setView({ yaw: 0.66, pitch: 0.48, zoom: 1.06 });
       window.__pogoforge3d.setExplode(62);
@@ -268,10 +290,11 @@ async function main() {
     })()`);
     await sleep(120);
 
-    // Save Hero PNG for TC2 CyberTrack-A4
-    const tc2Shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+    // Save Hero PNG for TC2 CyberTrack-A4, tightly cropped to workbench bounds (no lower section bleed)
+    const tc2Clip = await captureWorkbenchHeroClip(cdp);
+    const tc2Shot = await cdp.send('Page.captureScreenshot', tc2Clip ? { format: 'png', clip: tc2Clip } : { format: 'png' });
     fs.writeFileSync(IMG_TC2, Buffer.from(tc2Shot.data, 'base64'));
-    console.log(`[3D Capture] Saved ${IMG_TC2}`);
+    console.log(`[3D Capture] Saved ${IMG_TC2}${tc2Clip ? ` (${tc2Clip.width}x${tc2Clip.height})` : ''}`);
 
     // Record smooth 15fps animated CyberTrack-A4 4L L-shaped 3D orbit + clamp + live microscope switch (~15s = 225 frames)
     const dir2 = path.join(tmpFrames, 'cybertrack');

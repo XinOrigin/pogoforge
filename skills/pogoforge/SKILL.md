@@ -26,7 +26,7 @@ Turn any JLCEDA Pro (`.eprj3` / `.epcb2` / `.zip` / `.epro2` with `.epcb2`, incl
 
 ## Drop-In Integration (Track A Hardware Agents & MCP Hosts)
 
-The repository root ships a ready-to-use `.mcp.json` (`node dist/mcp/server.js`) so Claude Code, Cursor, Codex, Antigravity, or Track A hardware agents (`easyboard` / `wishboard` / `boardpilot`) can hand off any generated `.eprj3` directly to `dft_plan -> dft_forge -> dft_verify` with zero external API keys.
+The repository root ships a ready-to-use `.mcp.json` (`node dist/mcp/server.js`) so Claude Code, Cursor, Codex, Antigravity, or Track A hardware agents (`easyboard` / `wishboard` / `boardpilot`) can hand off any generated `.eprj3` directly to `dft_plan -> dft_forge -> dft_verify` with zero external API keys. **Prerequisite** (`dist/` is gitignored): run `npm ci && npm run build` in the repository root before starting your MCP host.
 
 ## CLI Quick Reference
 

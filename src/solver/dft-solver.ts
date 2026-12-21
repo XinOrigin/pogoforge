@@ -662,6 +662,7 @@ function placeSupportPosts(
   keepoutModel: KeepoutModel,
   totalForceKgf: number,
   spec: PogoSpec,
+  selectedSide: 'bottom' | 'top' | 'dual' = 'bottom',
 ): SupportPost[] {
   if (probes.length === 0) return [];
   const b = pcb.outlineBBox;
@@ -700,6 +701,14 @@ function placeSupportPosts(
     },
   ];
 
+  // In dual-side mode, carrier orientation is bottom-up, so top probes project to x_carrier = b.maxX - p.x
+  // (equivalent to b.minX + b.maxX - p.x in bottom-side DUT world coordinates).
+  const probeClearancePts: Point2D[] = probes.map((p) =>
+    selectedSide === 'dual' && p.probedSide === 'top'
+      ? { x: b.minX + b.maxX - p.x, y: p.y }
+      : { x: p.x, y: p.y },
+  );
+
   const posts: SupportPost[] = [];
   for (let passIdx = 0; passIdx < passes.length; passIdx++) {
     if (passIdx > 0 && (posts.length > 0 || totalForceKgf < 2.0)) break;
@@ -711,7 +720,7 @@ function placeSupportPosts(
         const pt: Point2D = { x: round3(x), y: round3(y) };
         if (pcb.outlinePoly.length >= 3 && !pointInPolygon(pt, pcb.outlinePoly)) continue;
         if (pointToPolygonEdgeDist(pt, pcb.outlinePoly) < cfg.edgeMarginMil) continue;
-        if (probes.some((p) => dist2D(pt, p) < cfg.minProbeClearMil)) continue;
+        if (probeClearancePts.some((p) => dist2D(pt, p) < cfg.minProbeClearMil)) continue;
         if (keepoutModel.keepouts.some((k) => pointInBBox(pt, k.keepoutBBoxMil))) continue;
 
         let minCompDist = Infinity;
@@ -723,7 +732,7 @@ function placeSupportPosts(
         if (minCompDist < cfg.minCompClearMil) continue;
 
         // Prefer spots with strong component margin near probe cluster to counteract deflection
-        const nearestProbe = Math.min(...probes.map((p) => dist2D(pt, p)));
+        const nearestProbe = Math.min(...probeClearancePts.map((p) => dist2D(pt, p)));
         gridCandidates.push({ pt, score: minCompDist - nearestProbe * 0.25 });
       }
     }
@@ -949,7 +958,7 @@ export function solveDftPlan(
     }
   }
 
-  const supportPosts = placeSupportPosts(pcb, probes, keepoutModel, totalSpringForceKgf, spec);
+  const supportPosts = placeSupportPosts(pcb, probes, keepoutModel, totalSpringForceKgf, spec, selectedSide);
   const coveragePct =
     targetNets.length > 0 ? round3((probes.length / targetNets.length) * 100) : 0;
 

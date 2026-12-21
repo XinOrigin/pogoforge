@@ -820,14 +820,17 @@ function polygonSignedArea(pts: Point2D[]): number {
 }
 
 function cleanPolygonVertices(raw: Point2D[]): Point2D[] {
+  // Align minimum edge threshold (>= 1.5 mil) above offsetCcwPolygonOutward's 1.0 mil guard
+  // so 0.5-1.0 mil chamfers collapse cleanly instead of reverting to RECTANGULAR_FALLBACK.
+  const minEdgeMil = 1.5;
   const dedup: Point2D[] = [];
   for (const pt of raw) {
     const prev = dedup[dedup.length - 1];
-    if (!prev || dist2D(prev, pt) > 0.5) {
+    if (!prev || dist2D(prev, pt) > minEdgeMil) {
       dedup.push({ x: pt.x, y: pt.y });
     }
   }
-  if (dedup.length > 1 && dist2D(dedup[0]!, dedup[dedup.length - 1]!) <= 0.5) {
+  while (dedup.length > 1 && dist2D(dedup[0]!, dedup[dedup.length - 1]!) <= minEdgeMil) {
     dedup.pop();
   }
   // Remove collinear intermediate vertices
@@ -843,7 +846,7 @@ function cleanPolygonVertices(raw: Point2D[]): Point2D[] {
     const v2y = next.y - curr.y;
     const l1 = Math.hypot(v1x, v1y);
     const l2 = Math.hypot(v2x, v2y);
-    if (l1 < 0.5 || l2 < 0.5) continue;
+    if (l1 < minEdgeMil || l2 < minEdgeMil) continue;
     const crossNorm = Math.abs(v1x * v2y - v1y * v2x) / (l1 * l2);
     if (crossNorm > 1e-3) {
       simp.push(curr);
@@ -1608,8 +1611,28 @@ function buildCarrierEpcb2Content(
   return serializeCrdtLines(lines);
 }
 
+const STANDARD_FR4_GAUGES_MM = [0.4, 0.6, 0.8, 1.0, 1.2, 1.6] as const;
+
 /**
- * Emit `pcb/guide_plate.epcb2`: 0-copper 1.6 mm FR4 Perimeter Locating Cradle (定位框):
+ * Snap FR4 locating-cradle thickness to standard JLCPCB FR4 gauges `[0.4, 0.6, 0.8, 1.0, 1.2, 1.6]`
+ * satisfying `<= Math.max(0.4, dutThicknessMm - 0.4)` (with 0.03 mm tolerance for solder-mask-omitted
+ * nominal 1.6 mm stackups such as RA6E2 = 1.58 mm so standard 1.6 mm DUTs stay at 1.2 mm).
+ */
+export function selectGuidePlateThicknessMm(dutThicknessMm?: number): number {
+  const dutMm =
+    typeof dutThicknessMm === 'number' && Number.isFinite(dutThicknessMm) && dutThicknessMm > 0
+      ? dutThicknessMm
+      : 1.6;
+  const maxAllowedMm = Math.max(0.4, dutMm - 0.4 + 0.03);
+  let chosen = 0.4;
+  for (const gauge of STANDARD_FR4_GAUGES_MM) {
+    if (gauge <= maxAllowedMm) chosen = gauge;
+  }
+  return chosen;
+}
+
+/**
+ * Emit `pcb/guide_plate.epcb2`: 0-copper FR4 Perimeter Locating Cradle (定位框):
  * - Outer `POLY(layerId: 11, polyType: "BOARD_OUTLINE")` matching carrier footprint 1:1
  * - Interior CNC-milled DUT cradle cavity as inner `POLY(layerId: 11, polyType: "BOARD_OUTLINE")`
  *   following the TRUE DUT polygon (including L-shaped poka-yoke keying!) with `+0.20 mm` slip-fit
@@ -1659,7 +1682,8 @@ function buildGuidePlateEpcb2Content(
     inner: { board: boardGuideUuid, parent: '', title: 'guide_plate', source: '', zIndex: null },
   });
   lines.push({ outer: { type: 'CANVAS', ticket: tk++, id: 'CANVAS' }, inner: CANVAS_DEFAULTS });
-  tk = appendStandardPcbSingletons(lines, tk, 2, mmToMil(0.2), mmToMil(0.2), 1.2);
+  const guideThicknessMm = selectGuidePlateThicknessMm(dutPcb.stackup?.boardThicknessMm);
+  tk = appendStandardPcbSingletons(lines, tk, 2, mmToMil(0.2), mmToMil(0.2), guideThicknessMm);
   lines.push({ outer: { type: 'ACTIVE_LAYER', ticket: tk++, id: 'ACTIVE_LAYER' }, inner: { layerId: 11 } });
 
   // Outer perimeter outline matching carrier 1:1
@@ -1724,7 +1748,7 @@ function buildGuidePlateEpcb2Content(
       layerId: LAYER.TOP_SILK,
       x: round3(mmToMil(10)),
       y: round3(layout.carrierHeightMil - mmToMil(3)),
-      text: `FR4 1.2MM LOCATING PLATE (+0.2MM SLIP / D2.0 CNC DOGBONE) | ${projectName}`,
+      text: `FR4 ${guideThicknessMm.toFixed(1)}MM LOCATING PLATE (+0.2MM SLIP / D2.0 CNC DOGBONE) | ${projectName}`,
       fontFamily: 'default',
       fontSize: 45,
       strokeWidth: 6,
@@ -1796,13 +1820,59 @@ export function buildOptInDutUntentPatchContent(
     patchedViaCount += 1;
   }
 
-  const trimmedOrig = originalContent.trimEnd();
-  const baseWithPipe = trimmedOrig.endsWith('|') ? trimmedOrig : `${trimmedOrig}|`;
-  if (appended.length > 0) {
+  if (appended.length === 0) {
+    return { finalContent: originalContent, patchedViaCount: 0, postPouredSha256: dutPcb.pouredSha256 };
+  }
+
+  // Locate the target PCB DOCHEAD segment so appended VIA records stay inside the PCB segment
+  // even when custom `.epcb2` files contain trailing DEVICE / FOOTPRINT DOCHEAD segments.
+  let inTargetPcb = false;
+  let insertOffset = -1;
+  let pos = 0;
+  while (pos < originalContent.length) {
+    const nl = originalContent.indexOf('\n', pos);
+    const lineEnd = nl === -1 ? originalContent.length : nl;
+    const trimmed = originalContent.slice(pos, lineEnd).trim();
+    if (trimmed.includes('"DOCHEAD"')) {
+      const sep = trimmed.indexOf('||');
+      if (sep !== -1) {
+        try {
+          const outer = JSON.parse(trimmed.slice(0, sep)) as { type?: string };
+          if (outer.type === 'DOCHEAD') {
+            let innerStr = trimmed.slice(sep + 2);
+            if (innerStr.endsWith('|')) innerStr = innerStr.slice(0, -1);
+            const inner = JSON.parse(innerStr) as { docType?: string; uuid?: string };
+            if (inner.docType === 'PCB' && inner.uuid === pcbDoc.uuid) {
+              inTargetPcb = true;
+              insertOffset = -1;
+            } else if (inTargetPcb) {
+              insertOffset = pos;
+              inTargetPcb = false;
+            }
+          }
+        } catch {
+          // Ignore malformed DOCHEAD candidate lines
+        }
+      }
+    }
+    if (nl === -1) break;
+    pos = nl + 1;
+  }
+
+  let finalContent: string;
+  if (insertOffset !== -1) {
+    const before = originalContent.slice(0, insertOffset).trimEnd();
+    const after = originalContent.slice(insertOffset);
+    const baseWithPipe = before.endsWith('|') ? before : `${before}|`;
+    const eol = originalContent.includes('\r\n') ? '\r\n' : '\n';
+    finalContent = `${baseWithPipe}${eol}${appended.join(eol)}${eol}${after}`;
+  } else {
+    const trimmedOrig = originalContent.trimEnd();
+    const baseWithPipe = trimmedOrig.endsWith('|') ? trimmedOrig : `${trimmedOrig}|`;
     const last = appended[appended.length - 1]!;
     appended[appended.length - 1] = last.endsWith('|') ? last.slice(0, -1) : last;
+    finalContent = `${baseWithPipe}\n${appended.join('\n')}`;
   }
-  const finalContent = `${baseWithPipe}\n${appended.join('\n')}`;
 
   return {
     finalContent,

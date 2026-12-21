@@ -730,8 +730,8 @@ export function buildCarrierLayout(
     return null;
   };
 
-  // Coarse 0.32 mm (~12.60 mil) multi-layer octilinear Dijkstra router for congested pins (A5 verified!)
-  const gridStepMil = mmToMil(0.32);
+  // Coarse multi-layer octilinear Dijkstra router for congested pins (0.32 mm base step; scales dynamically >~145 mm so grid never clamps past cols - 2)
+  const gridStepMil = Math.max(mmToMil(0.32), carrierW / 452, carrierH / 452);
   const cols = Math.min(460, Math.max(20, Math.ceil(carrierW / gridStepMil) + 1));
   const rows = Math.min(460, Math.max(20, Math.ceil(carrierH / gridStepMil) + 1));
   const numLayers = copperLayers.length;

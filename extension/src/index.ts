@@ -62,6 +62,7 @@ async function runInEditorCompile(opts: {
   profile: 'bringup' | 'ict';
   pogo: 'P50' | 'P75' | 'P100';
   untentVias: boolean;
+  forceFileDialog?: boolean;
 }): Promise<void> {
   try {
     if (typeof eda === 'undefined') {
@@ -69,18 +70,22 @@ async function runInEditorCompile(opts: {
       return;
     }
 
-    const pcbInfo = await eda.dmt_Pcb?.getCurrentPcbInfo?.();
-    const docSource = await eda.sys_FileManager?.getDocumentSource?.();
-
     let input: BrowserInputSource | null = null;
 
-    if (typeof docSource === 'string' && docSource.includes('DOCHEAD')) {
-      input = {
-        kind: 'epcb2',
-        name: `${pcbInfo?.name || 'current-pcb'}.epcb2`,
-        content: docSource,
-      };
-    } else if (eda.sys_FileSystem?.openReadFileDialog) {
+    if (!opts.forceFileDialog) {
+      const pcbInfo = await eda.dmt_Pcb?.getCurrentPcbInfo?.();
+      const docSource = await eda.sys_FileManager?.getDocumentSource?.();
+
+      if (typeof docSource === 'string' && docSource.includes('DOCHEAD')) {
+        input = {
+          kind: 'epcb2',
+          name: `${pcbInfo?.name || 'current-pcb'}.epcb2`,
+          content: docSource,
+        };
+      }
+    }
+
+    if (!input && eda.sys_FileSystem?.openReadFileDialog) {
       const picked = await eda.sys_FileSystem.openReadFileDialog(['.epcb2', '.zip', '.epro2'], false);
       const file = Array.isArray(picked) ? picked[0] : picked;
       if (!file) return;
@@ -109,7 +114,7 @@ async function runInEditorCompile(opts: {
     });
 
     const zipBytes = buildFixtureZipBytes(res);
-    const outName = `${res.projectName}-pogoforge-${opts.profile}-${opts.pogo}.zip`;
+    const outName = `${res.emitted.safeName}-pogoforge-${opts.profile}-${opts.pogo}.zip`;
 
     if (eda.sys_FileSystem?.saveFile) {
       const blob = new Blob([zipBytes.buffer as ArrayBuffer], { type: 'application/zip' });
@@ -140,7 +145,7 @@ export async function forgeIct(): Promise<void> {
 }
 
 export async function forgeFromFileDialog(): Promise<void> {
-  await runInEditorCompile({ profile: 'bringup', pogo: 'P75', untentVias: false });
+  await runInEditorCompile({ profile: 'bringup', pogo: 'P75', untentVias: false, forceFileDialog: true });
 }
 
 export async function openWorkbench(): Promise<void> {
