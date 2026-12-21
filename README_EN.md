@@ -5,7 +5,7 @@
 > **Track**: Tool Ecosystem Track (`工具生态赛道` — Zero-Install Browser Workbench · CLI · SDK · Drop-in stdio MCP · Agent Skill · CI)  
 > **Contest Hashtag**: `#嘉立创EDA AI生态热身赛`  
 > **⚡ Zero-Install Live Browser Workbench**: [Launch Workbench](https://xinorigin.github.io/pogoforge/) · [1-Click Demo: RA6E2 2L](https://xinorigin.github.io/pogoforge/?demo=ra6e2) · [1-Click Demo: CyberTrack-A4 4L](https://xinorigin.github.io/pogoforge/?demo=cybertrack)  
-> **🎬 Demo Video (`02:18`, 1080p)**: 待上传 B 站后回填公开链接（Bilibili URL pending upload; local render: `docs/demo/pogoforge-demo-1080p.mp4`）
+> **🎬 Demo Video (Bilibili 1080p · `02:18`)**: [Watch Full Demo (BV1iiUfzYE3z)](https://www.bilibili.com/video/BV1iiUfzYE3z/) (local render: `docs/demo/pogoforge-demo-1080p.mp4`)
 
 [![CI & Real-Engine lceda-pro Verify](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml/badge.svg)](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

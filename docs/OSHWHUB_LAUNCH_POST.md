@@ -28,7 +28,7 @@
 
 #嘉立创EDA AI生态热身赛
 
-> **[演示视频占位符：请先上传 `docs/demo/pogoforge-demo-1080p.mp4` 至 B 站（或立创开源平台），再将本行替换为公开视频链接]**
+> **🎬 演示视频（B 站 1080p · `02:18`）**：https://www.bilibili.com/video/BV1iiUfzYE3z/
 
 做嵌入式打样或小批量 PCBA 烧录测试时，有两个反复踩坑的苦活：一是手捏杜邦线顶 `SWDIO/SWCLK/UART` 焊盘容易打滑短路；二是手画 1:1 探针载板和定位框，一不小心就把背面坐标镜像算反、误扎 USB-C 外壳槽孔（无有效焊环）、把 `+5V` 和 `SWDIO` 排成邻居，或者压针位置离大封装 MLCC 太近导致陶瓷电容微裂。
 
@@ -126,12 +126,12 @@ npm run demo  # 一键产出 TC1/TC2 双板 .eprj3 + 顶层压板 DXF/STL/SCAD +
 
 ### 相关链接
 
-- **演示视频（`02:18`，1080p）**：`[待上传 B 站后手动回填公开视频链接]`（本地文件：`docs/demo/pogoforge-demo-1080p.mp4`）
+- **演示视频（`02:18`，1080p）**：https://www.bilibili.com/video/BV1iiUfzYE3z/（本地文件：`docs/demo/pogoforge-demo-1080p.mp4`）
 - **5 秒免安装浏览器工作台**：https://xinorigin.github.io/pogoforge/
 - **GitHub 开源仓库（MIT）**：https://github.com/XinOrigin/pogoforge
 - **云端官方 `v4.1.126` 真实引擎 CI 公开日志**：https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml
 - **嘉立创 EDA 专业版原生插件（`.eext`）**：https://github.com/XinOrigin/pogoforge/releases
-- **免运行验厂交付包（GitHub Releases，`v1.0.1` 待发布）**：https://github.com/XinOrigin/pogoforge/releases
+- **免运行验厂交付包（GitHub Releases `v1.0.1`）**：https://github.com/XinOrigin/pogoforge/releases/tag/v1.0.1
 - **问题反馈 / 砸板子专用 Issue**：https://github.com/XinOrigin/pogoforge/issues
 
 ---

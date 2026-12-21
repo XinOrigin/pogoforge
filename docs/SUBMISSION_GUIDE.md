@@ -41,6 +41,6 @@
 - [x] 社区发布文案包 **[`docs/OSHWHUB_LAUNCH_POST.md`](OSHWHUB_LAUNCH_POST.md)**（立创开源平台参赛主帖 / B 站视频简介与置顶评论 / V2EX 与硬件群极简短贴）已同步完稿
 - [x] 演示视频（`docs/demo/pogoforge-demo-1080p.mp4`，1080p 30fps，含实机 3D 五层压合动效录屏 + 官方真引擎渲染 + 微软神经语音 `YunxiNeural` 配音）及口播替换指南（`docs/VIDEO_VOICEOVER_SCRIPT.md`）已就绪
 - [x] 已推送至公开 GitHub `https://github.com/XinOrigin/pogoforge`，GitHub Actions 中 `offline-test-and-demo`（Node 20/22，含 `build:web` + `build:eext` + `23/23` 测试）与 `cloud-lceda-pro-verify`（官方 Linux `v4.1.126` 真引擎 0 DRC / Gerber / GKO / CPL 导出）全链路绿灯（[GitHub Actions CI](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml)）
-- [ ] 上传 `docs/demo/pogoforge-demo-1080p.mp4` 至 B 站（或立创开源平台），并将公开视频链接粘贴至报名表、`README.md` 顶部、`README_EN.md` 顶部及主帖；同步用 [`docs/OSHWHUB_LAUNCH_POST.md`](OSHWHUB_LAUNCH_POST.md) 发布立创开源主帖（保留话题 `#嘉立创EDA AI生态热身赛`）
-- [ ] 推送最新 `main` 后，切出 **`v1.0.1` GitHub Release**（附最新 CI 产出的 `.eext` 与 Gerber/验厂压缩包，替代落后于 `main` 9 个提交的旧 `v1.0.0` 标签）
+- [x] 已上传 `docs/demo/pogoforge-demo-1080p.mp4` 至 B 站（https://www.bilibili.com/video/BV1iiUfzYE3z/），公开视频链接已回填至 `README.md` 顶部、`README_EN.md` 顶部、`docs/OSHWHUB_LAUNCH_POST.md` 与活动报名「提交作品」表单
+- [x] 已推送最新 `main`（`8d392e5`）并切出 **`v1.0.1` GitHub Release**（https://github.com/XinOrigin/pogoforge/releases/tag/v1.0.1 ，含最新 CI `50752388908` 产出的 8 个 `Official-v4.1.126-*` Gerber/BOM/CPL、`.eext` 与 TC1/TC2 验厂压缩包）
 - [x] `docs/images/official-tc1-guide_plate.png` 与 `docs/images/official-tc2-guide_plate.png` 已从 CI `48013142890`（`HEAD 354e4f1`）替换为真实 `FR4 1.2MM LOCATING PLATE` 官方渲染图

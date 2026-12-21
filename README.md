@@ -5,7 +5,7 @@
 > **参赛赛道**：工具生态赛道（零安装浏览器工作台 · CLI · SDK · 零配置 MCP · Agent Skill · CI）  
 > **统一参赛话题**：`#嘉立创EDA AI生态热身赛`  
 > **⚡ 零安装浏览器工作台（纯本地离线）**：[打开在线工作台](https://xinorigin.github.io/pogoforge/) · [一键试跑 TC1（RA6E2 2L）](https://xinorigin.github.io/pogoforge/?demo=ra6e2) · [一键试跑 TC2（CyberTrack-A4 4L）](https://xinorigin.github.io/pogoforge/?demo=cybertrack)  
-> **🎬 演示视频（`02:18`，1080p）**：待上传 B 站后回填公开链接（本地成品：`docs/demo/pogoforge-demo-1080p.mp4`）
+> **🎬 演示视频（B 站 1080p · `02:18`）**：[观看完整功能演示（BV1iiUfzYE3z）](https://www.bilibili.com/video/BV1iiUfzYE3z/)（本地源文件：`docs/demo/pogoforge-demo-1080p.mp4`）
 
 [![CI & Real-Engine lceda-pro Verify](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml/badge.svg)](https://github.com/XinOrigin/pogoforge/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
